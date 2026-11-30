@@ -8,7 +8,7 @@ import { NzSelectModule } from 'ng-zorro-antd/select';
 import { IessNavegacionService } from '../../services/iessNavegacion/iess-navegacion.service';
 import { RegistersService } from '../../services/registers/registers.service';
 
-export type SeccionIess = 'bitacora' | 'sin-gestion' | 'convenios' | 'tramites';
+export type SeccionIess = 'bitacora' | 'sin-gestion' | 'convenios' | 'comprobantes' | 'tramites';
 
 // Barra para pasar de una pantalla del área IESS a otra sin volver al inicio.
 // Recuerda la cartera (abogado) con la que se trabaja: "Sin gestión" y

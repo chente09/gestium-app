@@ -604,9 +604,21 @@
                         <nz-form-item>
                             <nz-form-label>Tipo</nz-form-label>
                             <nz-form-control>
-                                <nz-radio-group formControlName="tipo" nzButtonStyle="solid">
-                                    <label nz-radio-button *ngFor="let tipo of tiposGestion" [nzValue]="tipo.value">{{ tipo.label }}</label>
-                                </nz-radio-group>
+                                <div class="tipos-fila">
+                                    <nz-radio-group formControlName="tipo" nzButtonStyle="solid">
+                                        <label nz-radio-button *ngFor="let tipo of tiposGestion" [nzValue]="tipo.value">{{ tipo.label }}</label>
+                                    </nz-radio-group>
+                                    <!-- No cambia el tipo de la gestión: solo despliega los datos del
+                                         comprobante, para pedirlo en la misma gestión (ej. una llamada). -->
+                                    <button
+                                        nz-button
+                                        type="button"
+                                        [nzType]="comprobanteActivo ? 'primary' : 'default'"
+                                        [attr.aria-pressed]="comprobanteActivo"
+                                        (click)="alternarComprobante()">
+                                        <nz-icon nzType="file-done"></nz-icon> Comprobante
+                                    </button>
+                                </div>
                             </nz-form-control>
                         </nz-form-item>
 
@@ -651,7 +663,7 @@
                                 nzTooltipTitle="Es lo que se usa como base para el informe del IESS al descargar la información">
                                 Observación general (para el informe del IESS)
                             </nz-form-label>
-                            <nz-form-control>
+                            <nz-form-control nzExtra="Parte de la última observación de este caso: cámbiala solo si el estado cambió (ej. de NEGOCIACIÓN a CONVENIO DE PAGO).">
                                 <textarea
                                     nz-input
                                     formControlName="observacionGeneral"
@@ -659,6 +671,48 @@
                                     placeholder="Opcional — ej. NOTIFICACION POR CORREO ELECTRONICO"></textarea>
                             </nz-form-control>
                         </nz-form-item>
+
+                        <!-- Se acumula en "Comprobantes" y se pide en un solo correo por cartera. -->
+                        <div class="comprobante-grid" *ngIf="comprobanteActivo">
+                            <div class="comprobante-aviso">
+                                Comprobante de pago al IESS: se suma a los pendientes de {{ seleccionado?.cartera }}.
+                            </div>
+                            <nz-form-item class="comprobante-titulo">
+                                <nz-form-label nzRequired>Título de crédito</nz-form-label>
+                                <nz-form-control nzErrorTip="Elige el título">
+                                    <nz-select
+                                        formControlName="comprobanteTitulo"
+                                        nzShowSearch
+                                        [nzLoading]="cargandoTitulos"
+                                        nzPlaceHolder="Elige el título">
+                                        <nz-option *ngFor="let t of titulos" [nzValue]="t.numero" [nzLabel]="t.numero"></nz-option>
+                                    </nz-select>
+                                </nz-form-control>
+                            </nz-form-item>
+
+                            <nz-form-item>
+                                <nz-form-label nzRequired>Sucursal Nº</nz-form-label>
+                                <nz-form-control nzErrorTip="Número de hasta 4 dígitos (sale de la liquidación)">
+                                    <input nz-input formControlName="comprobanteSucursal" placeholder="Ej. 0002" maxlength="4" inputmode="numeric" />
+                                </nz-form-control>
+                            </nz-form-item>
+
+                            <nz-form-item class="comprobante-tipo">
+                                <nz-form-label>Tipo</nz-form-label>
+                                <nz-form-control>
+                                    <nz-radio-group formControlName="comprobanteTipo">
+                                        <label nz-radio *ngFor="let t of tiposComprobante" [nzValue]="t.value">{{ t.label }}</label>
+                                    </nz-radio-group>
+                                </nz-form-control>
+                            </nz-form-item>
+
+                            <nz-form-item *ngIf="comprobanteEsAbonoMonto">
+                                <nz-form-label nzRequired>Monto del abono</nz-form-label>
+                                <nz-form-control nzErrorTip="Indica el monto">
+                                    <input nz-input type="number" min="0.01" step="0.01" formControlName="comprobanteMonto" placeholder="Ej. 250" />
+                                </nz-form-control>
+                            </nz-form-item>
+                        </div>
 
                         <div class="switch-recordatorio">
                             <nz-switch formControlName="recordatorio"></nz-switch>

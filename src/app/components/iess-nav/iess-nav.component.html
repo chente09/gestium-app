@@ -11,6 +11,7 @@
             routerLink="/iess/convenios"
             [queryParams]="{ abogado: carteraElegida }"
             [class.activa]="seccion === 'convenios'">Convenios de pago</a>
+        <a class="tab" routerLink="/iess/comprobantes" [class.activa]="seccion === 'comprobantes'">Comprobantes</a>
         <a *ngIf="puedeVerTramites" class="tab" routerLink="/iess/tramites" [class.activa]="seccion === 'tramites'">Trámites</a>
     </div>
 

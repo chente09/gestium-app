@@ -2,7 +2,7 @@ import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule, formatDate } from '@angular/common';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
-import { Subscription } from 'rxjs';
+import { Subscription, firstValueFrom } from 'rxjs';
 
 import { NzCardModule } from 'ng-zorro-antd/card';
 import { NzInputModule } from 'ng-zorro-antd/input';
@@ -26,6 +26,8 @@ import { NzDropDownModule } from 'ng-zorro-antd/dropdown';
 import { NzMenuModule } from 'ng-zorro-antd/menu';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { NzBreadCrumbModule } from 'ng-zorro-antd/breadcrumb';
+import { ComprobantesService } from '../../services/comprobantes/comprobantes.service';
+import { TIPOS_COMPROBANTE, TipoComprobante, validarSolicitud } from '../../services/comprobantes/comprobantes.util';
 
 import { SharedDataService } from '../../services/sharedData/shared-data.service';
 import { UsersService } from '../../services/users/users.service';
@@ -327,6 +329,7 @@ export class IessBitacoraComponent implements OnInit, OnDestroy {
     private coactivadosService: CoactivadosService,
     private gestionesService: GestionesCoactivadoService,
     private titulosService: TitulosCreditoService,
+    private comprobantesService: ComprobantesService,
     private usersService: UsersService,
     private registersService: RegistersService,
     private navegacion: IessNavegacionService,
@@ -364,7 +367,14 @@ export class IessBitacoraComponent implements OnInit, OnDestroy {
       observacionGeneral: [''],
       recordatorio: [false],
       fechaRecordatorio: [null],
-      responsable: [this.uid]
+      responsable: [this.uid],
+      // Pedir al IESS que emita el comprobante de pago de un título: se acumula
+      // en /iess/comprobantes y se pide en un solo correo por cartera.
+      solicitarComprobante: [false],
+      comprobanteTitulo: [null],
+      comprobanteSucursal: [''],
+      comprobanteTipo: ['pago'],
+      comprobanteMonto: [null]
     });
 
     this.edicionGestionForm = this.fb.group({
@@ -393,6 +403,24 @@ export class IessBitacoraComponent implements OnInit, OnDestroy {
       fecha.setValidators(activo ? [Validators.required] : []);
       fecha.updateValueAndValidity();
     });
+
+    // Con "Solicitar comprobante" activo, título y sucursal son obligatorios, y
+    // el monto solo si es un abono de un monto.
+    const ajustarComprobante = () => {
+      const { solicitarComprobante, comprobanteTipo } = this.gestionForm.value;
+      const reglas = {
+        comprobanteTitulo: solicitarComprobante ? [Validators.required] : [],
+        comprobanteSucursal: solicitarComprobante ? [Validators.required, Validators.pattern(/^\s*\d{1,4}\s*$/)] : [],
+        comprobanteMonto: solicitarComprobante && comprobanteTipo === 'abono_monto' ? [Validators.required, Validators.min(0.01)] : []
+      };
+      for (const [campo, validadores] of Object.entries(reglas)) {
+        const control = this.gestionForm.get(campo)!;
+        control.setValidators(validadores);
+        control.updateValueAndValidity({ emitEvent: false });
+      }
+    };
+    this.gestionForm.get('solicitarComprobante')!.valueChanges.subscribe(ajustarComprobante);
+    this.gestionForm.get('comprobanteTipo')!.valueChanges.subscribe(ajustarComprobante);
 
     // Monto y honorario solo son obligatorios si es pago total.
     // El monto es obligatorio en ambos casos (es lo que de verdad se cobró);
@@ -581,6 +609,12 @@ export class IessBitacoraComponent implements OnInit, OnDestroy {
       next: gestiones => {
         this.gestiones = gestiones;
         this.cargandoGestiones = false;
+
+        // La observación general es el estado de toda la razón social (NEGOCIACIÓN,
+        // CONVENIO DE PAGO...), no de una gestión: el formulario arranca con la
+        // última. Si ya la estás escribiendo, no se pisa.
+        const observacion = this.gestionForm.get('observacionGeneral')!;
+        if (observacion.pristine) observacion.setValue(this.ultimaObservacion(), { emitEvent: false });
       },
       error: error => {
         console.error('Error cargando gestiones:', error);
@@ -873,19 +907,45 @@ export class IessBitacoraComponent implements OnInit, OnDestroy {
     return resumirTitulos(this.titulos);
   }
 
-  private reiniciarFormularioGestion(tipo: TipoGestion = 'llamada'): void {
+  // La observación general más reciente que tenga alguna gestión del caso
+  // (`gestiones` viene ordenada de la más nueva a la más vieja).
+  private ultimaObservacion(): string {
+    return this.gestiones.find(g => g.observacionGeneral?.trim())?.observacionGeneral ?? '';
+  }
+
+  private reiniciarFormularioGestion(tipo: TipoGestion = 'llamada', observacionGeneral: string = this.ultimaObservacion()): void {
     this.gestionForm.reset({
       tipo,
       descripcion: '',
-      observacionGeneral: '',
+      observacionGeneral,
       recordatorio: false,
       fechaRecordatorio: null,
-      responsable: this.uid
+      responsable: this.uid,
+      solicitarComprobante: false,
+      comprobanteTitulo: null,
+      comprobanteSucursal: '',
+      comprobanteTipo: 'pago',
+      comprobanteMonto: null
     });
   }
 
   get recordatorioActivo(): boolean {
     return !!this.gestionForm.get('recordatorio')?.value;
+  }
+
+  readonly tiposComprobante = (Object.keys(TIPOS_COMPROBANTE) as TipoComprobante[]).map(value => ({ value, label: TIPOS_COMPROBANTE[value] }));
+
+  get comprobanteActivo(): boolean {
+    return !!this.gestionForm.get('solicitarComprobante')?.value;
+  }
+
+  alternarComprobante(): void {
+    const control = this.gestionForm.get('solicitarComprobante')!;
+    control.setValue(!control.value);
+  }
+
+  get comprobanteEsAbonoMonto(): boolean {
+    return this.gestionForm.get('comprobanteTipo')?.value === 'abono_monto';
   }
 
   // Con "Correo" elegido se ofrece enviar el aviso pre-coactivo desde acá.
@@ -1105,19 +1165,50 @@ export class IessBitacoraComponent implements OnInit, OnDestroy {
         observacionGeneral: observacionGeneral || undefined
       });
 
+      if (this.comprobanteActivo) await this.solicitarComprobante(gestionId);
+
       if (recordatorio) {
         await this.crearRecordatorio(gestionId, descripcion, fechaRecordatorio, responsable);
       } else {
         this.message.success('Gestión registrada.');
       }
 
-      this.reiniciarFormularioGestion(tipo);
+      // Lo que se acaba de guardar pasa a ser la última observación: la siguiente gestión parte de ahí.
+      this.reiniciarFormularioGestion(tipo, observacionGeneral?.trim() || this.ultimaObservacion());
       this.alRegistrarGestion(cartera, cedula);
     } catch (error) {
       console.error('Error registrando gestión:', error);
       this.message.error('No se pudo registrar la gestión.');
     } finally {
       this.guardandoGestion = false;
+    }
+  }
+
+  // La gestión ya quedó guardada: si la solicitud falla no se pierde nada, solo
+  // se avisa para volver a pedirla. Queda en la cola de la cartera del
+  // coactivado (un correo al IESS por cartera) con el mismo gestionId.
+  private async solicitarComprobante(gestionId: string): Promise<void> {
+    const seleccionado = this.seleccionado!;
+    const { comprobanteTitulo, comprobanteSucursal, comprobanteTipo, comprobanteMonto } = this.gestionForm.value;
+    const entrada = { tituloNumero: comprobanteTitulo, sucursal: comprobanteSucursal, tipo: comprobanteTipo, monto: comprobanteMonto };
+
+    try {
+      const error = validarSolicitud(entrada);
+      if (error) throw new Error(error);
+      const pendientes = await firstValueFrom(this.comprobantesService.getPendientes());
+      const id = await this.comprobantesService.crear({
+        ...entrada,
+        coactivadoId: seleccionado.cedula,
+        coactivadoNombre: seleccionado.nombre,
+        cartera: seleccionado.cartera,
+        gestionId
+      }, pendientes);
+
+      if (id) this.message.success(`Comprobante agregado a los pendientes de ${seleccionado.cartera}.`);
+      else this.message.info('Ese comprobante ya estaba pendiente: no se agregó otra vez.');
+    } catch (error) {
+      console.error('Error solicitando comprobante:', error);
+      this.message.warning('La gestión se guardó, pero no se pudo agregar el comprobante a pendientes. Vuelve a pedirlo.');
     }
   }
 

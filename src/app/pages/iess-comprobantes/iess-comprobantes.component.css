@@ -1,0 +1,107 @@
+.comprobantes-container {
+    padding: 16px 24px 32px;
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+.page-title {
+    margin: 12px 0 4px;
+    font-size: 22px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.page-subtitulo {
+    color: rgba(0, 0, 0, 0.45);
+    font-size: 13px;
+    margin-bottom: 16px;
+    max-width: 860px;
+}
+
+nz-card.paso-card {
+    display: block;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    border-radius: 8px;
+    margin-bottom: 16px;
+}
+
+.selector-fila {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.conteo {
+    margin: 0 0 0 6px;
+}
+
+.ayuda {
+    margin-top: 8px;
+    color: rgba(0, 0, 0, 0.45);
+    font-size: 12px;
+}
+
+.barra {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.tabla-scroll {
+    overflow-x: auto;
+}
+
+.col-acciones {
+    width: 88px;
+    white-space: nowrap;
+}
+
+.hora {
+    color: rgba(0, 0, 0, 0.45);
+    font-size: 12px;
+}
+
+.vista-texto {
+    margin-top: 16px;
+}
+
+.vista-titulo {
+    font-size: 13px;
+    color: rgba(0, 0, 0, 0.45);
+    margin-bottom: 4px;
+}
+
+.texto-correo {
+    font-family: Consolas, 'Courier New', monospace;
+    font-size: 13px;
+    resize: vertical;
+}
+
+.historial {
+    margin-top: 8px;
+}
+
+.campo {
+    margin-bottom: 12px;
+}
+
+.campo label {
+    display: block;
+    font-size: 13px;
+    margin-bottom: 4px;
+}
+
+.error {
+    color: #cf1322;
+    font-size: 13px;
+}

@@ -33,6 +33,7 @@ import { IessRecuperacionComponent } from './pages/iess-recuperacion/iess-recupe
 import { IessPagosComponent } from './pages/iess-pagos/iess-pagos.component';
 import { IessNotasDuplicadasComponent } from './pages/iess-notas-duplicadas/iess-notas-duplicadas.component';
 import { IessConveniosComponent } from './pages/iess-convenios/iess-convenios.component';
+import { IessComprobantesComponent } from './pages/iess-comprobantes/iess-comprobantes.component';
 import { UnauthorizedComponent } from './pages/error/unauthorized/unauthorized.component';
 import { NotFoundComponent } from './pages/error/not-found/not-found.component';
 import { ConcursoAdminComponent } from './pages/concurso-admin/concurso-admin.component';
@@ -113,6 +114,7 @@ const iessRoutes: Routes = [
   { path: 'iess/bitacora', component: IessBitacoraComponent },
   { path: 'iess/cartera/:cartera', component: IessCarteraComponent },
   { path: 'iess/convenios', component: IessConveniosComponent },
+  { path: 'iess/comprobantes', component: IessComprobantesComponent },
 ].map(withAuthAnd([iessGuard]));
 
 // Trámites del IESS: el admin y quien el admin elija (no depende del área).

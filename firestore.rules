@@ -194,6 +194,42 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Solicitudes de comprobante de pago al IESS: se acumulan como `pendiente`
+    // (una por gestión) y se piden en un solo correo por cartera. Todo el área
+    // IESS las ve y las arma. Mientras están pendientes se pueden corregir
+    // (sucursal, tipo, monto) o quitar; la única otra transición es marcarlas
+    // como `solicitado`, sellando quién y cuándo. Ya solicitadas quedan fijas
+    // como historial y solo admin las borra.
+    match /solicitudes_comprobante/{solicitudId} {
+      allow read: if esDelAreaIess();
+
+      allow create: if esDelAreaIess() &&
+                       request.resource.data.estado == 'pendiente' &&
+                       request.resource.data.solicitadoPor.uid == request.auth.uid &&
+                       request.resource.data.coactivadoId is string &&
+                       request.resource.data.cartera is string &&
+                       request.resource.data.tituloNumero is string &&
+                       request.resource.data.tituloNumero.size() > 0 &&
+                       request.resource.data.sucursal is string &&
+                       request.resource.data.tipo in ['pago', 'abono_totalidad', 'abono_monto'];
+
+      allow update: if esDelAreaIess() && resource.data.estado == 'pendiente' && (
+                       (request.resource.data.estado == 'pendiente' &&
+                        request.resource.data.diff(resource.data).affectedKeys()
+                          .hasOnly(['sucursal', 'tipo', 'monto']) &&
+                        request.resource.data.sucursal is string &&
+                        request.resource.data.tipo in ['pago', 'abono_totalidad', 'abono_monto'])
+                       ||
+                       (request.resource.data.estado == 'solicitado' &&
+                        request.resource.data.diff(resource.data).affectedKeys()
+                          .hasOnly(['estado', 'enviadoPor', 'fechaEnvio']) &&
+                        request.resource.data.enviadoPor.uid == request.auth.uid)
+                     );
+
+      allow delete: if isAdmin() ||
+                       (esDelAreaIess() && resource.data.estado == 'pendiente');
+    }
+
     // Títulos de crédito (ID = número de título, no se repite). Se cargan
     // por importación masiva desde Excel/CSV — solo admin, para no dejar
     // que una carga a mano rompa la validación de duplicados del importador.

@@ -1,0 +1,166 @@
+<div class="comprobantes-container">
+    <nz-breadcrumb>
+        <nz-breadcrumb-item>
+            <a routerLink="/welcome"><nz-icon nzType="home"></nz-icon></a>
+        </nz-breadcrumb-item>
+        <nz-breadcrumb-item>
+            <a routerLink="/iess/bitacora">Bitácora de Gestiones</a>
+        </nz-breadcrumb-item>
+        <nz-breadcrumb-item>Comprobantes</nz-breadcrumb-item>
+    </nz-breadcrumb>
+
+    <app-iess-nav seccion="comprobantes" [cartera]="cartera"></app-iess-nav>
+
+    <h1 class="page-title"><nz-icon nzType="file-done"></nz-icon> Comprobantes de pago por solicitar</h1>
+    <p class="page-subtitulo">
+        Los comprobantes que piden los deudores durante el día se acumulan aquí, uno por gestión. Elige la cartera,
+        copia los bloques y pégalos en un solo correo desde la cuenta de ese abogado; luego márcalos como solicitados.
+    </p>
+
+    <nz-card class="paso-card">
+        <div class="selector-fila">
+            <nz-radio-group [ngModel]="cartera" (ngModelChange)="cambiarCartera($event)" nzButtonStyle="solid">
+                <label nz-radio-button *ngFor="let c of carteras" [nzValue]="c">
+                    {{ c }}
+                    <nz-tag class="conteo" [nzColor]="cuantos(c) > 0 ? 'orange' : 'default'">{{ cuantos(c) }}</nz-tag>
+                </label>
+            </nz-radio-group>
+        </div>
+        <div class="ayuda">{{ totalPendientes }} pendiente(s) en total entre todas las carteras. Un correo por cartera.</div>
+    </nz-card>
+
+    <nz-card class="paso-card" [nzLoading]="cargando">
+        <nz-empty *ngIf="visibles.length === 0" [nzNotFoundContent]="'No hay comprobantes pendientes para ' + cartera + '.'"></nz-empty>
+
+        <ng-container *ngIf="visibles.length > 0">
+            <div class="barra">
+                <b>{{ visibles.length }} comprobante(s) pendientes de {{ cartera }}</b>
+                <div class="acciones">
+                    <button nz-button nzType="primary" class="brand-btn" (click)="copiar()">
+                        <nz-icon nzType="copy"></nz-icon> Copiar bloques
+                    </button>
+                    <button
+                        nz-button
+                        nz-popconfirm
+                        nzPopconfirmTitle="¿Ya enviaste el correo? Estos comprobantes dejarán de aparecer como pendientes."
+                        nzPopconfirmPlacement="topRight"
+                        nzOkText="Sí, marcar"
+                        nzCancelText="Todavía no"
+                        (nzOnConfirm)="marcarSolicitadas()"
+                        [nzLoading]="marcando">
+                        <nz-icon nzType="check"></nz-icon> Marcar como solicitados
+                    </button>
+                </div>
+            </div>
+
+            <div class="tabla-scroll">
+                <nz-table #tabla [nzData]="visibles" [nzShowPagination]="false" nzSize="small" [nzBordered]="true">
+                    <thead>
+                        <tr>
+                            <th>Razón social</th>
+                            <th>RUC</th>
+                            <th>Título</th>
+                            <th>Sucursal</th>
+                            <th>Tipo</th>
+                            <th>Pidió</th>
+                            <th class="col-acciones"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr *ngFor="let s of tabla.data">
+                            <td>{{ s.coactivadoNombre }}</td>
+                            <td>{{ s.coactivadoId }}</td>
+                            <td>{{ s.tituloNumero }}</td>
+                            <td>{{ s.sucursal }}</td>
+                            <td>
+                                <nz-tag *ngIf="s.tipo !== 'pago'" nzColor="blue">{{ etiqueta(s.tipo, s.monto) }}</nz-tag>
+                                <span *ngIf="s.tipo === 'pago'">Pago</span>
+                            </td>
+                            <td>
+                                {{ s.solicitadoPor.nombre }}
+                                <div class="hora">{{ s.fechaSolicitud | date: 'dd/MM HH:mm' }}</div>
+                            </td>
+                            <td class="col-acciones">
+                                <button nz-button nzType="text" nzSize="small" nz-tooltip nzTooltipTitle="Corregir" (click)="abrirEdicion(s)">
+                                    <nz-icon nzType="edit"></nz-icon>
+                                </button>
+                                <button
+                                    nz-button
+                                    nzType="text"
+                                    nzDanger
+                                    nzSize="small"
+                                    nz-popconfirm
+                                    nzPopconfirmTitle="¿Quitar esta solicitud?"
+                                    nzOkText="Quitar"
+                                    nzCancelText="No"
+                                    (nzOnConfirm)="quitar(s)">
+                                    <nz-icon nzType="delete"></nz-icon>
+                                </button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </nz-table>
+            </div>
+
+            <div class="vista-texto">
+                <div class="vista-titulo">Texto para el correo</div>
+                <textarea nz-input class="texto-correo" readonly [rows]="filasTexto" [value]="texto" (focus)="$any($event.target).select()"></textarea>
+            </div>
+        </ng-container>
+    </nz-card>
+
+    <nz-collapse class="historial" nzGhost>
+        <nz-collapse-panel nzHeader="Ya solicitados al IESS" (nzActiveChange)="$event && cargarHistorial()">
+            <nz-empty *ngIf="!cargandoHistorial && historial.length === 0" nzNotFoundContent="Todavía no hay comprobantes solicitados de esta cartera."></nz-empty>
+            <div class="tabla-scroll" *ngIf="historial.length > 0">
+                <nz-table #tablaHistorial [nzData]="historial" [nzPageSize]="20" [nzShowPagination]="historial.length > 20" nzSize="small" [nzBordered]="true">
+                    <thead>
+                        <tr>
+                            <th>Razón social</th>
+                            <th>Título</th>
+                            <th>Tipo</th>
+                            <th>Solicitado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr *ngFor="let s of tablaHistorial.data">
+                            <td>{{ s.coactivadoNombre }}</td>
+                            <td>{{ s.tituloNumero }}</td>
+                            <td>{{ s.tipo === 'pago' ? 'Pago' : etiqueta(s.tipo, s.monto) }}</td>
+                            <td>{{ s.fechaEnvio | date: 'dd/MM/yyyy HH:mm' }} · {{ s.enviadoPor?.nombre }}</td>
+                        </tr>
+                    </tbody>
+                </nz-table>
+            </div>
+        </nz-collapse-panel>
+    </nz-collapse>
+</div>
+
+<nz-modal
+    [nzVisible]="!!editando"
+    nzTitle="Corregir solicitud"
+    nzOkText="Guardar"
+    nzCancelText="Cancelar"
+    [nzOkLoading]="guardandoEdicion"
+    [nzOkDisabled]="!!errorEdicion"
+    (nzOnOk)="guardarEdicion()"
+    (nzOnCancel)="editando = null">
+    <ng-container *nzModalContent>
+        <p *ngIf="editando"><b>{{ editando.coactivadoNombre }}</b> · Título {{ editando.tituloNumero }}</p>
+        <div class="campo">
+            <label>Sucursal Nº</label>
+            <input nz-input [(ngModel)]="editSucursal" maxlength="4" inputmode="numeric" />
+        </div>
+        <div class="campo">
+            <label>Tipo</label>
+            <nz-radio-group [(ngModel)]="editTipo">
+                <label nz-radio *ngFor="let t of tiposComprobante" [nzValue]="t.value">{{ t.label }}</label>
+            </nz-radio-group>
+        </div>
+        <div class="campo" *ngIf="editTipo === 'abono_monto'">
+            <label>Monto del abono</label>
+            <input nz-input type="number" min="0.01" step="0.01" [(ngModel)]="editMonto" />
+        </div>
+        <div class="error" *ngIf="errorEdicion">{{ errorEdicion }}</div>
+    </ng-container>
+</nz-modal>

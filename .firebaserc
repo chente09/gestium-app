@@ -14,7 +14,7 @@
   "etags": {
     "gestium-intranet": {
       "extensionInstances": {
-        "firestore-send-email": "e3286e75183001339a5f0e733d194fddc33c7fb197845f428711fd4560d57543",
+        "firestore-send-email": "5a735d8416624fa0d03be360aa2699b855379393bf69fb2fbff8c9a0f396e27d",
         "firestore-send-email-iess": "e31388066826d0e3183122ddea638e35f98e2b04e562cabb6fc0940b48eb4912"
       }
     }

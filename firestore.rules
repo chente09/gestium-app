@@ -132,6 +132,17 @@ service cloud.firestore {
                        request.resource.data.diff(resource.data).affectedKeys()
                          .hasOnly(['estado', 'fechaCompletada', 'notas', 'fechaLimite', 'responsable', 'responsableNombre']);
 
+      // Recordatorios de la cobranza de Alianza del Valle (llevan
+      // operacionId): mismo criterio que los del IESS, regla aparte.
+      allow update: if isAuthenticated() &&
+                       isActiveUser() &&
+                       resource.data.get('operacionId', null) != null &&
+                       ownsArea(resource.data.area) &&
+                       request.resource.data.area == resource.data.area &&
+                       request.resource.data.creadoPor == resource.data.creadoPor &&
+                       request.resource.data.diff(resource.data).affectedKeys()
+                         .hasOnly(['estado', 'fechaCompletada', 'notas', 'fechaLimite', 'responsable', 'responsableNombre']);
+
       allow delete: if isAuthenticated() &&
                        isActiveUser() &&
                        (resource.data.creadoPor == request.auth.uid || isAdminOrCoordinador());
@@ -153,7 +164,41 @@ service cloud.firestore {
       allow read: if esDelAreaAlianza();
       allow create: if isAdmin() && request.resource.data.operacion == operacion;
       allow update: if isAdmin() && request.resource.data.operacion == resource.data.operacion;
+      // La bitácora deja en la operación el resumen de su última gestión:
+      // el área puede tocar solo ese campo.
+      allow update: if esDelAreaAlianza() &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ultimaGestion']);
       allow delete: if isAdmin();
+    }
+
+    // Gestiones de llamada. Quien registra queda como realizadoPor; cada uno
+    // corrige (solo textos) o borra lo suyo dentro de 24 h, el admin siempre.
+    match /alianza_gestiones/{gestionId} {
+      allow read: if esDelAreaAlianza();
+
+      allow create: if esDelAreaAlianza() &&
+                       request.resource.data.realizadoPor.uid == request.auth.uid &&
+                       request.resource.data.operacion is string &&
+                       request.resource.data.observacion is string &&
+                       request.resource.data.resultado in ['contactado_titular', 'contactado_codeudor', 'contactado_tercero',
+                         'promesa_pago', 'ya_pago', 'se_niega', 'volver_llamar', 'no_contesta', 'apagado',
+                         'numero_equivocado', 'fallecido'];
+
+      // Al crearla se le agregan los ids de sus recordatorios.
+      allow update: if esDelAreaAlianza() &&
+                       resource.data.realizadoPor.uid == request.auth.uid &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['recordatorioIds']);
+
+      allow update: if esDelAreaAlianza() &&
+                       (isAdmin() || (resource.data.realizadoPor.uid == request.auth.uid &&
+                                      request.time < resource.data.fecha + duration.value(1, 'd'))) &&
+                       request.resource.data.diff(resource.data).affectedKeys()
+                         .hasOnly(['observacion', 'observacionGeneral', 'editadoPor', 'fechaEdicion']) &&
+                       request.resource.data.editadoPor.uid == request.auth.uid;
+
+      allow delete: if esDelAreaAlianza() &&
+                       (isAdmin() || (resource.data.realizadoPor.uid == request.auth.uid &&
+                                      request.time < resource.data.fecha + duration.value(1, 'd')));
     }
 
     // Teléfonos por persona (ID = cédula). No vienen en el Excel: los agrega

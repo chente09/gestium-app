@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { Firestore, addDoc, collection, deleteField, doc, docData, getDocs, setDoc, updateDoc } from '@angular/fire/firestore';
+import { Firestore, addDoc, collection, deleteField, doc, docData, getDoc, getDocs, setDoc, updateDoc } from '@angular/fire/firestore';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 
@@ -58,7 +58,22 @@ export class AlianzaService {
   // pantalla y se filtra en el cliente; tiene su propio "Actualizar".
   async getOperaciones(): Promise<OperacionGuardada[]> {
     const snap = await getDocs(collection(this.firestore, COLECCION_OPERACIONES));
-    return snap.docs.map(d => ({ ...(d.data() as OperacionGuardada), fechaArchivo: aFecha(d.data()['fechaArchivo']) }));
+    return snap.docs.map(d => this.leerOperacion(d.data()));
+  }
+
+  // Una sola operación (tras registrar una gestión, sin releer la cartera).
+  async getOperacion(operacion: string): Promise<OperacionGuardada | null> {
+    const snap = await getDoc(doc(this.firestore, `${COLECCION_OPERACIONES}/${operacion}`));
+    return snap.exists() ? this.leerOperacion(snap.data()) : null;
+  }
+
+  private leerOperacion(data: any): OperacionGuardada {
+    const o = data as OperacionGuardada;
+    return {
+      ...o,
+      fechaArchivo: aFecha(o.fechaArchivo),
+      ultimaGestion: o.ultimaGestion ? { ...o.ultimaGestion, fecha: aFecha(o.ultimaGestion.fecha) } : null
+    };
   }
 
   existentesDe(ops: OperacionGuardada[]): ExistenteResumen[] {

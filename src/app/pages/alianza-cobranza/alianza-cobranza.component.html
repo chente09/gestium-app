@@ -5,16 +5,13 @@
         <nz-breadcrumb-item>Bitácora de cobranza</nz-breadcrumb-item>
     </nz-breadcrumb>
 
-    <div class="titulo-fila">
+    <div class="page-header">
         <h1 class="page-title"><nz-icon nzType="phone"></nz-icon> Cobranza · Alianza del Valle</h1>
         <div class="acciones-titulo">
             <button nz-button (click)="cargar()" [nzLoading]="cargando"><nz-icon nzType="reload"></nz-icon> Actualizar</button>
             <a *ngIf="esAdmin" nz-button routerLink="/alianza/carga"><nz-icon nzType="cloud-upload"></nz-icon> Carga del corte</a>
         </div>
     </div>
-    <p class="page-subtitulo" *ngIf="ultimoCorte">
-        Cartera asignada a Gestium para cobranza extrajudicial · corte del <b>{{ fechaCorta(ultimoCorte) }}</b>.
-    </p>
 
     <nz-alert
         *ngIf="!cargando && operaciones.length === 0"
@@ -24,144 +21,198 @@
         [nzDescription]="esAdmin ? 'Sube el Excel de la cooperativa desde “Carga del corte”.' : 'Un administrador debe cargar el corte de la cooperativa.'">
     </nz-alert>
 
-    <ng-container *ngIf="operaciones.length > 0">
-        <div class="stats">
-            <div class="stat"><span class="etiqueta">Operaciones</span><span class="num">{{ resumen.operaciones }}</span></div>
-            <div class="stat"><span class="etiqueta">Total atrasado</span><span class="num">{{ moneda(resumen.totalAtrasado) }}</span></div>
-            <div class="stat"><span class="etiqueta">Saldo de capital</span><span class="num">{{ moneda(resumen.saldoCapital) }}</span></div>
-            <div class="stat">
-                <span class="etiqueta">Por estado</span>
-                <div class="tags">
-                    <nz-tag *ngFor="let e of estados" [nzColor]="colorEstado(e)">{{ e }} {{ resumen.porEstado[e] }}</nz-tag>
-                </div>
-            </div>
-        </div>
+    <div class="bitacora-layout" *ngIf="operaciones.length > 0">
 
-        <nz-card class="paso-card" [nzBodyStyle]="{ padding: '12px 16px' }">
-            <div class="filtros">
-                <nz-input-group [nzPrefix]="iconoBuscar" class="buscar">
-                    <input nz-input [(ngModel)]="consulta" (ngModelChange)="filtrar()" placeholder="Nombre, cédula, operación o codeudor" />
+        <!-- ================= CASOS ================= -->
+        <aside class="panel-casos">
+            <nz-card [nzBodyStyle]="{ padding: '12px' }">
+                <nz-radio-group class="modo-navegacion" nzSize="small" nzButtonStyle="solid" [ngModel]="modo" (ngModelChange)="cambiarModo($event)">
+                    <label nz-radio-button nzValue="cartera">Cartera ({{ operaciones.length }})</label>
+                    <label nz-radio-button nzValue="sin_gestion">Sin gestión ({{ sinGestion }})</label>
+                    <label nz-radio-button nzValue="pendientes" class="modo-ancho">
+                        Mis pendientes ({{ pendientes.length }})<span *ngIf="pendientesHoy" class="punto-rojo" nz-tooltip [nzTooltipTitle]="pendientesHoy + ' para hoy o vencidos'">{{ pendientesHoy }}</span>
+                    </label>
+                </nz-radio-group>
+
+                <nz-input-group [nzPrefix]="iconoBuscar">
+                    <input nz-input [(ngModel)]="consulta" (ngModelChange)="filtrar()" placeholder="Nombre, cédula u operación" />
                 </nz-input-group>
                 <ng-template #iconoBuscar><nz-icon nzType="search"></nz-icon></ng-template>
-                <nz-select class="select" [(ngModel)]="filtroEstado" (ngModelChange)="filtrar()" nzAllowClear nzPlaceHolder="Estado del crédito">
-                    <nz-option *ngFor="let e of estados" [nzValue]="e" [nzLabel]="e"></nz-option>
-                </nz-select>
-                <nz-select class="select" [(ngModel)]="orden" (ngModelChange)="filtrar()">
-                    <nz-option nzValue="total" nzLabel="Mayor total atrasado"></nz-option>
-                    <nz-option nzValue="capital" nzLabel="Mayor saldo de capital"></nz-option>
-                    <nz-option nzValue="mora" nzLabel="Más días de mora"></nz-option>
-                    <nz-option nzValue="nombre" nzLabel="Nombre (A-Z)"></nz-option>
-                </nz-select>
-                <span class="tenue">{{ visibles.length }} operación(es) · {{ moneda(totalVisible) }}</span>
-            </div>
 
-            <div class="tabla-scroll">
-                <nz-table #tabla [nzData]="visibles" nzSize="small" [nzPageSize]="25" [nzLoading]="cargando">
-                    <thead>
-                        <tr>
-                            <th>Socio</th>
-                            <th>Cédula</th>
-                            <th>Operación</th>
-                            <th>Estado</th>
-                            <th>Mora</th>
-                            <th>Saldo capital</th>
-                            <th>Total atrasado</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr *ngFor="let o of tabla.data" class="fila-clic" (click)="abrir(o)">
-                            <td>
-                                {{ o.nombre }}
-                                <div class="tenue" *ngIf="o.codeudor?.nombre">Codeudor: {{ o.codeudor?.nombre }}</div>
-                            </td>
-                            <td>{{ o.identificacion }}</td>
-                            <td>{{ o.operacion }}</td>
-                            <td><nz-tag [nzColor]="colorEstado(o.estadoCredito)">{{ o.estadoCredito }}</nz-tag></td>
-                            <td class="nowrap">{{ o.diasMoraCapital }} d</td>
-                            <td class="nowrap">{{ moneda(o.saldoCapital) }}</td>
-                            <td class="nowrap"><b>{{ moneda(o.totalAtrasado) }}</b></td>
-                        </tr>
-                    </tbody>
-                </nz-table>
-            </div>
-        </nz-card>
-    </ng-container>
+                <div class="filtros" *ngIf="modo !== 'pendientes'">
+                    <nz-select nzSize="small" [(ngModel)]="filtroEstado" (ngModelChange)="filtrar()" nzAllowClear nzPlaceHolder="Estado">
+                        <nz-option *ngFor="let e of estados" [nzValue]="e" [nzLabel]="e"></nz-option>
+                    </nz-select>
+                    <nz-select nzSize="small" [(ngModel)]="orden" (ngModelChange)="filtrar()">
+                        <nz-option nzValue="sin_llamar" nzLabel="Sin llamar primero"></nz-option>
+                        <nz-option nzValue="total" nzLabel="Mayor deuda"></nz-option>
+                        <nz-option nzValue="capital" nzLabel="Mayor capital"></nz-option>
+                        <nz-option nzValue="mora" nzLabel="Más mora"></nz-option>
+                        <nz-option nzValue="nombre" nzLabel="Nombre (A-Z)"></nz-option>
+                    </nz-select>
+                </div>
+
+                <div class="casos-cabecera">
+                    <div class="casos-titulo">
+                        <strong>{{ modo === 'pendientes' ? 'Mis recordatorios' : 'Casos' }}</strong>
+                        <span class="casos-posicion">
+                            <ng-container *ngIf="indiceActual >= 0">{{ indiceActual + 1 }} de </ng-container>{{ casos.length }}
+                        </span>
+                    </div>
+                    <div class="casos-nav">
+                        <button nz-button nzSize="small" aria-label="Caso anterior" [disabled]="indiceActual <= 0" (click)="irAlCaso(-1)">
+                            <nz-icon nzType="left"></nz-icon>
+                        </button>
+                        <button nz-button nzSize="small" aria-label="Caso siguiente"
+                            [disabled]="casos.length === 0 || indiceActual >= casos.length - 1" (click)="irAlCaso(1)">
+                            <nz-icon nzType="right"></nz-icon>
+                        </button>
+                        <button nz-button nzSize="small" nzType="text" aria-label="Mostrar u ocultar la lista" (click)="listaAbierta = !listaAbierta">
+                            <nz-icon [nzType]="listaAbierta ? 'up' : 'down'"></nz-icon>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="lista-casos" *ngIf="listaAbierta">
+                    <nz-empty *ngIf="casos.length === 0"
+                        [nzNotFoundContent]="modo === 'pendientes' ? 'No tienes recordatorios abiertos.' : 'Sin casos con ese filtro.'"></nz-empty>
+                    <button
+                        type="button"
+                        class="caso-item"
+                        *ngFor="let c of casos; trackBy: trackByOperacion"
+                        [class.activo]="seleccionada?.operacion === c.op.operacion"
+                        [class.vencido]="esVencido(c.rec)"
+                        (click)="seleccionar(c.op)">
+                        <span class="caso-nombre">{{ c.op.nombre }}</span>
+                        <span class="caso-meta">
+                            <ng-container *ngIf="c.rec; else metaCartera">
+                                <span><nz-icon [nzType]="c.rec.titulo.startsWith('Promesa') ? 'dollar' : 'phone'"></nz-icon>
+                                    {{ c.rec.fechaLimite | date: 'dd/MM' }} · {{ c.rec.titulo.startsWith('Promesa') ? 'Promesa' : 'Llamar' }}</span>
+                            </ng-container>
+                            <ng-template #metaCartera>
+                                <span>{{ moneda(c.op.totalAtrasado) }}</span>
+                                <nz-tag *ngIf="c.op.ultimaGestion as u" class="tag-mini" [nzColor]="colorResultado(u.resultado)">{{ textoResultado(u.resultado) }}</nz-tag>
+                            </ng-template>
+                        </span>
+                    </button>
+                </div>
+            </nz-card>
+        </aside>
+
+        <!-- ================= FICHA ================= -->
+        <main class="panel-ficha">
+
+            <!-- Sin caso abierto: cómo va la cartera y mi día -->
+            <ng-container *ngIf="!seleccionada">
+                <nz-card class="ficha-card" [nzBodyStyle]="{ padding: '16px' }">
+                    <h2 class="ficha-nombre">Cartera asignada</h2>
+                    <span class="ficha-sub" *ngIf="ultimoCorte">Cobranza extrajudicial · corte del {{ fechaCorta(ultimoCorte) }}</span>
+                    <div class="stats">
+                        <div class="stat"><span class="etiqueta">Operaciones</span><span class="num">{{ resumen.operaciones }}</span></div>
+                        <div class="stat"><span class="etiqueta">Total atrasado</span><span class="num">{{ moneda(resumen.totalAtrasado) }}</span></div>
+                        <div class="stat"><span class="etiqueta">Saldo de capital</span><span class="num">{{ moneda(resumen.saldoCapital) }}</span></div>
+                        <div class="stat"><span class="etiqueta">Sin gestión</span><span class="num">{{ sinGestion }}</span></div>
+                    </div>
+                    <div class="tags">
+                        <nz-tag *ngFor="let e of estados" [nzColor]="colorEstado(e)">{{ e }} {{ resumen.porEstado[e] }}</nz-tag>
+                    </div>
+                </nz-card>
+
+                <nz-card class="ficha-card" nzTitle="Mi día" [nzBodyStyle]="{ padding: '16px' }">
+                    <div class="stats">
+                        <div class="stat"><span class="etiqueta">Gestiones</span><span class="num">{{ resumenDia.gestiones }}</span></div>
+                        <div class="stat"><span class="etiqueta">Contactos efectivos</span><span class="num">{{ resumenDia.contactosEfectivos }}</span></div>
+                        <div class="stat"><span class="etiqueta">Promesas</span><span class="num">{{ resumenDia.promesas }}</span></div>
+                        <div class="stat"><span class="etiqueta">Monto prometido</span><span class="num">{{ moneda(resumenDia.montoPrometido) }}</span></div>
+                    </div>
+                    <p class="tenue">Elige un caso de la lista para empezar. Con «Sin llamar primero» la lista arranca por lo que nadie ha gestionado.</p>
+                </nz-card>
+            </ng-container>
+
+            <!-- Ficha abierta -->
+            <ng-container *ngIf="seleccionada as o">
+                <nz-card class="ficha-card" [nzBodyStyle]="{ padding: '16px' }">
+                    <div class="ficha-header">
+                        <div>
+                            <h2 class="ficha-nombre">{{ o.nombre }}</h2>
+                            <span class="ficha-sub">Cédula {{ o.identificacion }} · Operación {{ o.operacion }}</span>
+                            <div class="ficha-sub" *ngIf="o.codeudor?.nombre">Codeudor: {{ o.codeudor?.nombre }} · {{ o.codeudor?.identificacion }}</div>
+                        </div>
+                        <div class="ficha-lado">
+                            <nz-tag [nzColor]="colorEstado(o.estadoCredito)">{{ o.estadoCredito }}</nz-tag>
+                            <span class="tenue">Corte {{ fechaCorta(o.fechaCorte) }}</span>
+                            <button nz-button nzType="text" nzSize="small" aria-label="Cerrar ficha" (click)="cerrarFicha()">
+                                <nz-icon nzType="close"></nz-icon>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="estado-caso" *ngIf="o.ultimaGestion as u">
+                        <nz-tag [nzColor]="colorResultado(u.resultado)">{{ textoResultado(u.resultado) }}</nz-tag>
+                        <span class="tenue">{{ u.fecha | date: 'dd/MM/yyyy' }} · {{ u.realizadoPor }}</span>
+                        <span *ngIf="u.observacionGeneral">Estado del caso: <b>{{ u.observacionGeneral }}</b></span>
+                    </div>
+
+                    <nz-alert
+                        *ngIf="o.ausenteDesdeCorte"
+                        class="aviso"
+                        nzType="warning"
+                        nzShowIcon
+                        [nzMessage]="'No vino en el corte del ' + fechaCorta(o.ausenteDesdeCorte) + ': confirma con la cooperativa antes de negociar.'">
+                    </nz-alert>
+
+                    <div class="deuda">
+                        <div class="deuda-item principal"><span>Total atrasado</span><b>{{ moneda(o.totalAtrasado) }}</b></div>
+                        <div class="deuda-item principal"><span>Saldo de capital</span><b>{{ moneda(o.saldoCapital) }}</b></div>
+                        <div class="deuda-item"><span>Interés</span><b>{{ moneda(o.saldoInteres) }}</b></div>
+                        <div class="deuda-item"><span>Interés de mora</span><b>{{ moneda(o.interesMoraAtrasado) }}</b></div>
+                        <div class="deuda-item"><span>Otros rubros</span><b>{{ moneda(o.otrosRubrosAtrasados) }}</b></div>
+                        <div class="deuda-item"><span>Mora</span><b>{{ o.diasMoraCapital }} d · {{ anosMora(o.diasMoraCapital) }} año(s)</b></div>
+                        <div class="deuda-item"><span>Cuotas atrasadas</span><b>{{ o.cuotasAtrasadas }}</b></div>
+                    </div>
+                    <p class="tenue nota">La condonación se calcula sobre el saldo de capital: confírmalo con la cooperativa antes de cada pago.</p>
+
+                    <nz-collapse class="datos-credito" nzGhost>
+                        <nz-collapse-panel nzHeader="Datos del crédito y contacto">
+                            <nz-descriptions nzBordered nzSize="small" [nzColumn]="{ xxl: 2, xl: 2, lg: 2, md: 1, sm: 1, xs: 1 }">
+                                <nz-descriptions-item nzTitle="Correo del titular">
+                                    <a *ngIf="o.emailTitular" [href]="'mailto:' + o.emailTitular">{{ o.emailTitular }}</a>
+                                    <span *ngIf="!o.emailTitular">—</span>
+                                </nz-descriptions-item>
+                                <nz-descriptions-item nzTitle="Dirección del titular">{{ o.direccionTitular || '—' }}</nz-descriptions-item>
+                                <ng-container *ngIf="o.codeudor">
+                                    <nz-descriptions-item nzTitle="Correo del codeudor">{{ o.codeudor.email || '—' }}</nz-descriptions-item>
+                                    <nz-descriptions-item nzTitle="Dirección del codeudor">{{ o.codeudor.direccion || '—' }}</nz-descriptions-item>
+                                </ng-container>
+                                <nz-descriptions-item nzTitle="Producto">{{ o.producto || '—' }}</nz-descriptions-item>
+                                <nz-descriptions-item nzTitle="Segmento">{{ o.subsegmento || o.segmento || '—' }}</nz-descriptions-item>
+                                <nz-descriptions-item nzTitle="Condición">{{ o.condicion || '—' }}</nz-descriptions-item>
+                                <nz-descriptions-item nzTitle="Monto desembolsado">{{ moneda(o.montoDesembolsado) }}</nz-descriptions-item>
+                                <nz-descriptions-item nzTitle="Plazo / tasa">{{ o.plazo ?? '—' }} meses · {{ o.tasa ?? '—' }} %</nz-descriptions-item>
+                                <nz-descriptions-item nzTitle="Liquidación">{{ fechaCorta(o.fechaLiquidacion) || '—' }}</nz-descriptions-item>
+                                <nz-descriptions-item nzTitle="Vencimiento">{{ fechaCorta(o.fechaVencimiento) || '—' }}</nz-descriptions-item>
+                                <nz-descriptions-item nzTitle="Castigo">{{ fechaCorta(o.fechaCastigo) || '—' }}</nz-descriptions-item>
+                                <nz-descriptions-item nzTitle="Último pago">{{ fechaCorta(o.fechaUltimoPago) || '—' }}</nz-descriptions-item>
+                                <nz-descriptions-item nzTitle="Aplazamiento">{{ fechaCorta(o.fechaAplazamiento) || '—' }}</nz-descriptions-item>
+                                <nz-descriptions-item *ngIf="o.garantiaHipotecaria" nzTitle="Garantía hipotecaria">{{ moneda(o.garantiaHipotecaria) }}</nz-descriptions-item>
+                            </nz-descriptions>
+                        </nz-collapse-panel>
+                    </nz-collapse>
+                </nz-card>
+
+                <app-alianza-gestion [operacion]="o" [hayMas]="indiceActual >= 0 && indiceActual < casos.length - 1" (cambio)="gestionCambiada($event)">
+                    <nz-card telefonos class="ficha-card" nzTitle="Teléfonos" [nzBodyStyle]="{ padding: '12px 16px' }">
+                        <app-alianza-telefonos [identificacion]="o.identificacion" [nombre]="o.nombre" titulo="Titular"></app-alianza-telefonos>
+                        <app-alianza-telefonos
+                            *ngIf="o.codeudor?.identificacion"
+                            [identificacion]="o.codeudor!.identificacion!"
+                            [nombre]="o.codeudor!.nombre || ''"
+                            titulo="Codeudor">
+                        </app-alianza-telefonos>
+                    </nz-card>
+                </app-alianza-gestion>
+
+            </ng-container>
+        </main>
+    </div>
 </div>
-
-<nz-drawer
-    [nzVisible]="!!seleccionada"
-    [nzWidth]="'min(760px, 100vw)'"
-    [nzTitle]="seleccionada?.nombre"
-    (nzOnClose)="cerrar()">
-    <ng-container *nzDrawerContent>
-        <ng-container *ngIf="seleccionada as o">
-            <div class="ficha-cabecera">
-                <nz-tag [nzColor]="colorEstado(o.estadoCredito)">{{ o.estadoCredito }}</nz-tag>
-                <span>Operación <b>{{ o.operacion }}</b></span>
-                <span>Cédula <b>{{ o.identificacion }}</b></span>
-                <span class="tenue">Corte {{ fechaCorta(o.fechaCorte) }}</span>
-            </div>
-
-            <nz-alert
-                *ngIf="o.ausenteDesdeCorte"
-                class="aviso"
-                nzType="warning"
-                nzShowIcon
-                [nzMessage]="'No vino en el corte del ' + fechaCorta(o.ausenteDesdeCorte) + ': confirma con la cooperativa antes de negociar.'">
-            </nz-alert>
-
-            <h3 class="seccion">Deuda al corte</h3>
-            <div class="deuda">
-                <div class="deuda-item principal"><span>Total atrasado</span><b>{{ moneda(o.totalAtrasado) }}</b></div>
-                <div class="deuda-item principal"><span>Saldo de capital</span><b>{{ moneda(o.saldoCapital) }}</b></div>
-                <div class="deuda-item"><span>Interés</span><b>{{ moneda(o.saldoInteres) }}</b></div>
-                <div class="deuda-item"><span>Interés de mora</span><b>{{ moneda(o.interesMoraAtrasado) }}</b></div>
-                <div class="deuda-item"><span>Otros rubros</span><b>{{ moneda(o.otrosRubrosAtrasados) }}</b></div>
-                <div class="deuda-item"><span>Mora de capital</span><b>{{ o.diasMoraCapital }} días ({{ anosMora(o.diasMoraCapital) }} año(s))</b></div>
-                <div class="deuda-item"><span>Cuotas atrasadas</span><b>{{ o.cuotasAtrasadas }}</b></div>
-            </div>
-            <p class="tenue">
-                La condonación se calcula sobre el saldo de capital: confírmalo con la cooperativa antes de cada pago, porque el
-                del corte puede haber cambiado.
-            </p>
-
-            <h3 class="seccion">Teléfonos</h3>
-            <app-alianza-telefonos [identificacion]="o.identificacion" [nombre]="o.nombre" titulo="Titular"></app-alianza-telefonos>
-            <app-alianza-telefonos
-                *ngIf="o.codeudor?.identificacion"
-                [identificacion]="o.codeudor!.identificacion!"
-                [nombre]="o.codeudor!.nombre || ''"
-                titulo="Codeudor">
-            </app-alianza-telefonos>
-
-            <h3 class="seccion">Contacto</h3>
-            <nz-descriptions nzBordered nzSize="small" [nzColumn]="1">
-                <nz-descriptions-item nzTitle="Correo del titular">
-                    <a *ngIf="o.emailTitular" [href]="'mailto:' + o.emailTitular">{{ o.emailTitular }}</a>
-                    <span *ngIf="!o.emailTitular" class="tenue">—</span>
-                </nz-descriptions-item>
-                <nz-descriptions-item nzTitle="Dirección del titular">{{ o.direccionTitular || '—' }}</nz-descriptions-item>
-                <ng-container *ngIf="o.codeudor">
-                    <nz-descriptions-item nzTitle="Codeudor">{{ o.codeudor.nombre }} · {{ o.codeudor.identificacion }}</nz-descriptions-item>
-                    <nz-descriptions-item nzTitle="Correo del codeudor">{{ o.codeudor.email || '—' }}</nz-descriptions-item>
-                    <nz-descriptions-item nzTitle="Dirección del codeudor">{{ o.codeudor.direccion || '—' }}</nz-descriptions-item>
-                </ng-container>
-            </nz-descriptions>
-
-            <h3 class="seccion">Crédito</h3>
-            <nz-descriptions nzBordered nzSize="small" [nzColumn]="2">
-                <nz-descriptions-item nzTitle="Producto">{{ o.producto || '—' }}</nz-descriptions-item>
-                <nz-descriptions-item nzTitle="Segmento">{{ o.subsegmento || o.segmento || '—' }}</nz-descriptions-item>
-                <nz-descriptions-item nzTitle="Condición">{{ o.condicion || '—' }}</nz-descriptions-item>
-                <nz-descriptions-item nzTitle="Monto desembolsado">{{ moneda(o.montoDesembolsado) }}</nz-descriptions-item>
-                <nz-descriptions-item nzTitle="Plazo / tasa">{{ o.plazo ?? '—' }} meses · {{ o.tasa ?? '—' }} %</nz-descriptions-item>
-                <nz-descriptions-item nzTitle="Liquidación">{{ fechaCorta(o.fechaLiquidacion) || '—' }}</nz-descriptions-item>
-                <nz-descriptions-item nzTitle="Vencimiento">{{ fechaCorta(o.fechaVencimiento) || '—' }}</nz-descriptions-item>
-                <nz-descriptions-item nzTitle="Castigo">{{ fechaCorta(o.fechaCastigo) || '—' }}</nz-descriptions-item>
-                <nz-descriptions-item nzTitle="Último pago">{{ fechaCorta(o.fechaUltimoPago) || '—' }}</nz-descriptions-item>
-                <nz-descriptions-item nzTitle="Aplazamiento">{{ fechaCorta(o.fechaAplazamiento) || '—' }}</nz-descriptions-item>
-                <nz-descriptions-item *ngIf="o.garantiaHipotecaria" nzTitle="Garantía hipotecaria">{{ moneda(o.garantiaHipotecaria) }}</nz-descriptions-item>
-            </nz-descriptions>
-        </ng-container>
-    </ng-container>
-</nz-drawer>

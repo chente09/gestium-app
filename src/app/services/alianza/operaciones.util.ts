@@ -6,6 +6,8 @@
 // ("CARTERA JUDICIAL – ASIGNACIÓN A GESTORES"), una fila por operación de
 // crédito. El número de operación nunca se repite: es el ID del documento.
 
+import type { UltimaGestion } from './gestiones.util';
+
 export const AREA_ALIANZA = 'alianza-del-valle';
 
 export type Celda = string | number | boolean | Date | null;
@@ -63,6 +65,8 @@ export interface OperacionGuardada extends OperacionAlianza {
   archivadoPor?: { uid: string; nombre: string };
   fechaArchivo?: Date;
   motivoArchivo?: string;
+  // Resumen de la gestión más reciente (lo escribe la bitácora).
+  ultimaGestion?: UltimaGestion | null;
 }
 
 // ============================================

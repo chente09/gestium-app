@@ -27,6 +27,10 @@ export interface AreaActivity {
   coactivadoId?: string;
   coactivadoNombre?: string;
   gestionId?: string;
+  // Recordatorios de la cobranza de Alianza del Valle: ligan la actividad con
+  // la operación de crédito (gestionId apunta a alianza_gestiones).
+  operacionId?: string;
+  operacionNombre?: string;
 }
 
 @Injectable({

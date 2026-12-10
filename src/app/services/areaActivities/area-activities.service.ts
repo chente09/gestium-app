@@ -213,6 +213,24 @@ export class AreaActivitiesService {
   }
 
   /**
+   * 🌐 Actividades de TODAS las áreas en un rango de fechas. Solo
+   * admin/coordinador (las reglas de Firestore solo les dejan leer otras
+   * áreas a ellos). Un solo campo filtrado: no requiere índice compuesto.
+   */
+  getAllActivitiesByDateRange(startDate: Date, endDate: Date): Observable<AreaActivity[]> {
+    if (!this.registersService.hasFullAccess()) {
+      return throwError(() => new Error('🚫 Solo admin o coordinador ven todas las áreas'));
+    }
+    const q = query(
+      collection(this.firestore, this.collectionName),
+      where('fechaLimite', '>=', startDate),
+      where('fechaLimite', '<=', endDate),
+      orderBy('fechaLimite', 'asc')
+    );
+    return collectionData(q, { idField: 'id' }).pipe(map(activities => activities as AreaActivity[]));
+  }
+
+  /**
    * 📋 Obtener actividades del área del usuario actual
    */
   getCurrentUserAreaActivities(): Observable<AreaActivity[]> {

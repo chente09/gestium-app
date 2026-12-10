@@ -61,11 +61,25 @@
                 <h3 *ngIf="viewMode === 'weekly'">{{ currentWeekStart | date:'dd/MM/yyyy' }} - {{ currentWeek[4] |
                     date:'dd/MM/yyyy' }}</h3>
                 <h3 *ngIf="viewMode === 'monthly'">{{ currentMonthDate | date:'MMMM yyyy' }}</h3>
-                <span class="week-subtitle">Agenda de {{ area | uppercase }}</span>
+                <span class="week-subtitle">{{ verTodas ? 'Pendientes de todas las áreas' : 'Agenda de ' + (area | uppercase) }}</span>
             </div>
 
             <!-- Botones de cambio de vista y crear actividad -->
             <div class="week-actions">
+                <!-- 🌐 Admin/coordinador: solo esta área o todas -->
+                <div class="button-group" *ngIf="puedeVerTodas">
+                    <button nz-button [nzType]="!verTodas ? 'primary' : 'default'" nz-tooltip
+                        nzTooltipTitle="Solo las actividades de esta área" (click)="setVerTodas(false)">
+                        <i nz-icon nzType="team" nzTheme="outline"></i>
+                        Esta área
+                    </button>
+                    <button nz-button [nzType]="verTodas ? 'primary' : 'default'" nz-tooltip
+                        nzTooltipTitle="Actividades de todas las áreas" (click)="setVerTodas(true)">
+                        <i nz-icon nzType="global" nzTheme="outline"></i>
+                        Todas
+                    </button>
+                </div>
+
                 <!-- Grupo de botones de vista -->
                 <div class="button-group">
                     <button nz-button [nzType]="viewMode === 'daily' ? 'primary' : 'default'" nz-tooltip
@@ -185,6 +199,7 @@
                                                 style="margin: 0;">
                                                 {{ activity.estado }}
                                             </nz-tag>
+                                            <nz-tag *ngIf="mostrarArea(activity)" nzColor="geekblue" style="margin: 0;">{{ activity.area | uppercase }}</nz-tag>
                                             <i nz-icon nzType="phone" nzTheme="outline" *ngIf="activity.coactivadoId"
                                                 nz-tooltip nzTooltipTitle="Seguimiento de la Bitácora IESS"></i>
                                         </div>
@@ -298,6 +313,7 @@
                                                 style="margin: 0;">
                                                 {{ activity.estado }}
                                             </nz-tag>
+                                            <nz-tag *ngIf="mostrarArea(activity)" nzColor="geekblue" style="margin: 0;">{{ activity.area | uppercase }}</nz-tag>
                                             <i nz-icon nzType="phone" nzTheme="outline" *ngIf="activity.coactivadoId"
                                                 nz-tooltip nzTooltipTitle="Seguimiento de la Bitácora IESS"></i>
                                         </div>
@@ -719,6 +735,7 @@
                         <nz-tag [nzColor]="getActivityStatusColor(activity.estado)" class="result-badge">
                             {{ activity.estado }}
                         </nz-tag>
+                        <nz-tag *ngIf="mostrarArea(activity)" nzColor="geekblue" style="margin: 0;">{{ activity.area | uppercase }}</nz-tag>
                     </div>
 
                     <div class="result-content">

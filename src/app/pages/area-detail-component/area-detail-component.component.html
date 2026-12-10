@@ -79,6 +79,11 @@
         <hr class="divider">
 
         <!-- Componente de agenda -->
-        <app-agenda-area [area]="areaId!"></app-agenda-area>
+        <!-- Al pasar de un área a otra Angular reutiliza esta página: el
+             @for con track recrea la agenda para que cargue la nueva área
+             (si no, seguía mostrando las actividades de la anterior). -->
+        @for (id of [areaId!]; track id) {
+            <app-agenda-area [area]="id"></app-agenda-area>
+        }
     </nz-card>
 </div>

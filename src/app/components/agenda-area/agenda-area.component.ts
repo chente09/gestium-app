@@ -29,7 +29,7 @@ import { NzBadgeModule } from 'ng-zorro-antd/badge';
 import { AreaActivitiesService, AreaActivity } from '../../services/areaActivities/area-activities.service';
 import { esVencidaODeHoy } from '../../services/gestionesCoactivado/pendientes-iess.util';
 import { RegistersService, Register } from '../../services/registers/registers.service';
-import { Subject, takeUntil } from 'rxjs';
+import { Observable, Subject, Subscription, takeUntil } from 'rxjs';
 import { NzDividerModule } from 'ng-zorro-antd/divider';
 
 @Component({
@@ -103,6 +103,13 @@ export class AgendaAreaComponent implements OnInit, OnDestroy {
 
   private destroy$ = new Subject<void>();
 
+  // 🌐 Admin/coordinador pueden ver los pendientes de todas las áreas.
+  readonly puedeVerTodas: boolean;
+  verTodas = false;
+  // Una sola consulta en tiempo real a la vez: al cambiar de semana, vista o
+  // de "área / todas" se corta la anterior para que no pise a la nueva.
+  private cargaSub?: Subscription;
+
   constructor(
     private areaActivitiesService: AreaActivitiesService,
     private registersService: RegistersService,
@@ -127,11 +134,12 @@ export class AgendaAreaComponent implements OnInit, OnDestroy {
       estado: ['pendiente', Validators.required],
       notas: ['']
     });
+
+    this.puedeVerTodas = this.registersService.hasFullAccess();
   }
 
   ngOnInit(): void {
     this.loadAreaUsers();
-    this.setupActivitySubscription();
 
     // Si se llega con ?fecha=yyyy-MM-dd (ej. desde un recordatorio de la
     // bitácora), abre directo la vista diaria de ese día en vez de la semana
@@ -152,6 +160,7 @@ export class AgendaAreaComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.cargaSub?.unsubscribe();
     this.destroy$.next();
     this.destroy$.complete();
   }
@@ -197,14 +206,6 @@ export class AgendaAreaComponent implements OnInit, OnDestroy {
   }
 
   // 🔄 Suscripción a actividades
-  private setupActivitySubscription(): void {
-    this.areaActivitiesService.getCurrentWeekActivities()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(activities => {
-        this.organizeActivitiesByDay(activities);
-      });
-  }
-
   // 📊 Organizar actividades por día
   private organizeActivitiesByDay(activities: AreaActivity[]): void {
     // Solo pisa los días de currentWeek, no todo el objeto: la suscripción en
@@ -311,11 +312,8 @@ export class AgendaAreaComponent implements OnInit, OnDestroy {
     endOfWeek.setDate(this.currentWeekStart.getDate() + 4);
     endOfWeek.setHours(23, 59, 59, 999);
 
-    this.areaActivitiesService.getActivitiesByAreaAndDateRange(
-      areaSlug,
-      startOfWeek, // ✅ Usar la fecha con horas correctas
-      endOfWeek
-    ).pipe(takeUntil(this.destroy$))
+    this.cargaSub?.unsubscribe();
+    this.cargaSub = this.consultar(areaSlug, startOfWeek, endOfWeek)
       .subscribe({
         next: (activities) => {
           this.organizeActivitiesByDay(activities);
@@ -558,6 +556,28 @@ export class AgendaAreaComponent implements OnInit, OnDestroy {
   }
 
   // 🔄 MÉTODOS DE CAMBIO DE VISTA
+  // Consulta del rango: solo esta área o, para admin/coordinador, todas.
+  private consultar(areaSlug: string, inicio: Date, fin: Date): Observable<AreaActivity[]> {
+    return (this.verTodas && this.puedeVerTodas
+      ? this.areaActivitiesService.getAllActivitiesByDateRange(inicio, fin)
+      : this.areaActivitiesService.getActivitiesByAreaAndDateRange(areaSlug, inicio, fin)
+    ).pipe(takeUntil(this.destroy$));
+  }
+
+  // 🌐 Cambia entre "solo esta área" y "todas las áreas" sin mover la fecha.
+  setVerTodas(valor: boolean): void {
+    if (this.verTodas === valor) return;
+    this.verTodas = valor;
+    if (this.viewMode === 'daily') this.loadDayActivities(this.selectedDate);
+    else if (this.viewMode === 'weekly') this.loadWeekActivities();
+    else this.loadMonthActivities();
+  }
+
+  // Etiqueta del área en cada tarjeta cuando se ven todas las áreas.
+  mostrarArea(activity: AreaActivity): boolean {
+    return this.verTodas && activity.area !== this.area;
+  }
+
   setViewMode(mode: 'daily' | 'weekly' | 'monthly'): void {
     this.viewMode = mode;
 
@@ -628,11 +648,8 @@ export class AgendaAreaComponent implements OnInit, OnDestroy {
     const end = new Date(endDate);
     end.setHours(23, 59, 59, 999);
 
-    this.areaActivitiesService.getActivitiesByAreaAndDateRange(
-      areaSlug,
-      startDate,
-      end
-    ).pipe(takeUntil(this.destroy$))
+    this.cargaSub?.unsubscribe();
+    this.cargaSub = this.consultar(areaSlug, startDate, end)
       .subscribe({
         next: (activities) => {
           this.organizeMonthActivities(activities); // ✅ CAMBIADO
@@ -657,11 +674,8 @@ export class AgendaAreaComponent implements OnInit, OnDestroy {
     const endOfDay = new Date(date);
     endOfDay.setHours(23, 59, 59, 999);
 
-    this.areaActivitiesService.getActivitiesByAreaAndDateRange(
-      areaSlug,
-      startOfDay,
-      endOfDay
-    ).pipe(takeUntil(this.destroy$))
+    this.cargaSub?.unsubscribe();
+    this.cargaSub = this.consultar(areaSlug, startOfDay, endOfDay)
       .subscribe({
         next: (activities) => {
           this.weekActivities = {};

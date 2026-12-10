@@ -132,6 +132,7 @@
                                             <th>Por cobrar</th>
                                             <th>Terceros por pagar</th>
                                             <th>Último movimiento</th>
+                                            <th *ngIf="esAdmin" class="col-borrar"></th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -161,6 +162,27 @@
                                                     <nz-tag [nzColor]="f.seguimiento ? 'error' : 'default'">hace {{ f.dias }} d</nz-tag>
                                                 </ng-container>
                                                 <ng-template #sinDiasFila><span class="tenue">—</span></ng-template>
+                                            </td>
+                                            <!-- El clic aquí no abre la ficha de la etapa. -->
+                                            <td *ngIf="esAdmin" class="col-borrar" (click)="$event.stopPropagation()">
+                                                <button
+                                                    nz-button
+                                                    nzType="text"
+                                                    nzDanger
+                                                    nzSize="small"
+                                                    nz-tooltip
+                                                    nzTooltipTitle="Eliminar etapa"
+                                                    aria-label="Eliminar etapa"
+                                                    nz-popconfirm
+                                                    [nzPopconfirmTitle]="avisoEliminarEtapa(v, f.t)"
+                                                    nzPopconfirmPlacement="left"
+                                                    nzOkText="Eliminar"
+                                                    nzOkDanger
+                                                    nzCancelText="Cancelar"
+                                                    [nzLoading]="trabajando === 'eliminar-' + f.t.id"
+                                                    (nzOnConfirm)="eliminarEtapa(f.t)">
+                                                    <nz-icon nzType="delete"></nz-icon>
+                                                </button>
                                             </td>
                                         </tr>
                                     </tbody>

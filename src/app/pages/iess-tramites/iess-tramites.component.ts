@@ -614,6 +614,24 @@ export class IessTramitesComponent implements OnInit, OnDestroy {
     if (ok) this.cerrarFicha();
   }
 
+  // Borrar una etapa creada por error, desde la tabla del cliente (solo admin;
+  // las reglas de Firestore también lo exigen). Es el mismo borrado que
+  // "Eliminar trámite" de la ficha: cada etapa es un trámite propio.
+  avisoEliminarEtapa(v: GrupoVista, t: Tramite): string {
+    const partes = ['¿Eliminar esta etapa con todo su historial (cobros, gestiones y costos)? No se puede deshacer.'];
+    if (v.g.tramites.length === 1) partes.push('Es la única etapa: el cliente desaparece de la lista.');
+    const derivadas = this.tramites.filter(x => x.origenTramiteId === t.id).length;
+    if (derivadas > 0) partes.push(`${derivadas} etapa(s) salieron de esta radiografía: conservan sus datos, solo pierden ese enlace.`);
+    return partes.join(' ');
+  }
+
+  async eliminarEtapa(t: Tramite): Promise<void> {
+    if (!this.esAdmin || !t.id) return;
+    const id = t.id;
+    const ok = await this.hacer(`eliminar-${id}`, () => this.tramitesService.eliminar(id), 'Etapa eliminada.', 'No se pudo eliminar la etapa.');
+    if (ok && this.vista?.t.id === id) this.cerrarFicha();
+  }
+
   // ----- Etapas y seguimiento
   async cambiarEtapa(e: EtapaVista, estado: EstadoEtapa): Promise<void> {
     if (!this.vista) return;

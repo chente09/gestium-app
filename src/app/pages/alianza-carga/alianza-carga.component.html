@@ -1,0 +1,169 @@
+<div class="alianza-container">
+    <nz-breadcrumb>
+        <nz-breadcrumb-item><a routerLink="/welcome"><nz-icon nzType="home"></nz-icon></a></nz-breadcrumb-item>
+        <nz-breadcrumb-item><a routerLink="/alianza/cobranza">Cobranza Alianza del Valle</a></nz-breadcrumb-item>
+        <nz-breadcrumb-item>Carga del corte</nz-breadcrumb-item>
+    </nz-breadcrumb>
+
+    <h1 class="page-title"><nz-icon nzType="cloud-upload"></nz-icon> Carga del corte de cartera</h1>
+    <p class="page-subtitulo">
+        Sube el Excel que envía la cooperativa ("Cartera – asignación a gestores"). Las operaciones nuevas se crean,
+        las que ya están se actualizan con la deuda del corte, y las que no vinieron quedan marcadas para revisar.
+        Nada se borra.
+    </p>
+
+    <nz-card class="paso-card" nzTitle="1. Leer el archivo">
+        <div class="fila">
+            <input type="file" accept=".xlsx" (change)="elegirArchivo($event)" />
+            <button nz-button nzType="primary" class="brand-btn" [disabled]="!archivo || cargandoOperaciones" [nzLoading]="leyendo" (click)="leer()">
+                <nz-icon nzType="file-search"></nz-icon> Leer y revisar
+            </button>
+        </div>
+
+        <ng-container *ngIf="lectura">
+            <nz-alert *ngFor="let a of lectura.avisos" class="aviso" nzType="warning" nzShowIcon [nzMessage]="a"></nz-alert>
+
+            <div class="resumen" *ngIf="lectura.operaciones.length">
+                <div><b>{{ lectura.operaciones.length }}</b> operaciones leídas</div>
+                <div>Corte: <b>{{ fechaCorta(fechaCorte) || '—' }}</b></div>
+                <div *ngIf="lectura.invalidas.length" class="rojo">{{ lectura.invalidas.length }} fila(s) inválidas</div>
+                <div *ngIf="lectura.duplicadas.length" class="rojo">{{ lectura.duplicadas.length }} operación(es) repetidas en el archivo</div>
+            </div>
+
+            <div class="fila" *ngIf="!lectura.fechaCorte && lectura.operaciones.length">
+                <span>Fecha de corte:</span>
+                <input nz-input type="date" class="input-fecha" [(ngModel)]="fechaCorteManual" />
+            </div>
+
+            <nz-collapse *ngIf="lectura.invalidas.length" nzGhost>
+                <nz-collapse-panel nzHeader="Ver filas inválidas (no se cargan)">
+                    <div *ngFor="let i of lectura.invalidas">Fila {{ i.fila }}: {{ i.motivo }}</div>
+                </nz-collapse-panel>
+            </nz-collapse>
+        </ng-container>
+    </nz-card>
+
+    <nz-card class="paso-card" nzTitle="2. Revisar y aplicar" *ngIf="plan">
+        <div class="stats">
+            <div class="stat"><span class="num verde">{{ plan.nuevas.length }}</span>nuevas</div>
+            <div class="stat"><span class="num">{{ plan.actualizadas.length }}</span>se actualizan</div>
+            <div class="stat"><span class="num naranja">{{ plan.ausentes.length }}</span>activas que no vinieron</div>
+            <div class="stat" *ngIf="plan.archivadasQueVolvieron.length"><span class="num">{{ plan.archivadasQueVolvieron.length }}</span>archivadas que volvieron (siguen archivadas)</div>
+            <div class="stat" *ngIf="plan.corteAnterior.length"><span class="num rojo">{{ plan.corteAnterior.length }}</span>con corte más viejo (no se tocan)</div>
+        </div>
+
+        <nz-collapse nzGhost>
+            <nz-collapse-panel *ngIf="plan.nuevas.length" [nzHeader]="'Nuevas (' + plan.nuevas.length + ')'">
+                <nz-table #tNuevas [nzData]="plan.nuevas" nzSize="small" [nzPageSize]="10">
+                    <thead><tr><th>Operación</th><th>Socio</th><th>Estado</th><th>Total atrasado</th></tr></thead>
+                    <tbody>
+                        <tr *ngFor="let o of tNuevas.data">
+                            <td>{{ o.operacion }}</td><td>{{ o.nombre }}</td><td>{{ o.estadoCredito }}</td><td>{{ moneda(o.totalAtrasado) }}</td>
+                        </tr>
+                    </tbody>
+                </nz-table>
+            </nz-collapse-panel>
+            <nz-collapse-panel *ngIf="plan.ausentes.length" [nzHeader]="'Activas que no vinieron en este corte (' + plan.ausentes.length + ')'">
+                <p class="tenue">Quedan marcadas para revisar abajo; no se archivan solas.</p>
+                <div *ngFor="let a of plan.ausentes">{{ a.operacion }} · {{ a.nombre }}</div>
+            </nz-collapse-panel>
+        </nz-collapse>
+
+        <div class="acciones">
+            <button
+                nz-button
+                nzType="primary"
+                class="brand-btn"
+                nz-popconfirm
+                [nzPopconfirmTitle]="'¿Aplicar el corte ' + fechaCorta(fechaCorte) + '?'"
+                nzOkText="Aplicar"
+                nzCancelText="Cancelar"
+                [disabled]="!puedeAplicar"
+                [nzLoading]="aplicando"
+                (nzOnConfirm)="aplicar()">
+                <nz-icon nzType="check"></nz-icon> Aplicar carga
+            </button>
+            <span class="tenue" *ngIf="!fechaCorte">Falta la fecha de corte.</span>
+        </div>
+    </nz-card>
+
+    <nz-card class="paso-card" [nzTitle]="'Por revisar: no vinieron en el último corte (' + porRevisar.length + ')'" [nzLoading]="cargandoOperaciones">
+        <nz-empty *ngIf="porRevisar.length === 0" nzNotFoundContent="No hay operaciones por revisar."></nz-empty>
+        <ng-container *ngIf="porRevisar.length > 0">
+            <p class="tenue">
+                Archiva las que la cooperativa retiró o pidió no gestionar. Las archivadas dejan de salir en la bitácora pero
+                conservan su historial.
+            </p>
+            <nz-table #tRevisar [nzData]="porRevisar" nzSize="small" [nzPageSize]="20">
+                <thead>
+                    <tr>
+                        <th nzWidth="40px" [nzChecked]="seleccionadas.size === porRevisar.length" (nzCheckedChange)="alternarTodas($event)"></th>
+                        <th>Operación</th><th>Socio</th><th>Último corte</th><th>No vino desde</th><th>Total atrasado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr *ngFor="let o of tRevisar.data">
+                        <td [nzChecked]="seleccionadas.has(o.operacion)" (nzCheckedChange)="alternar(o.operacion, $event)"></td>
+                        <td>{{ o.operacion }}</td>
+                        <td>{{ o.nombre }}</td>
+                        <td>{{ fechaCorta(o.fechaCorte) }}</td>
+                        <td>{{ fechaCorta(o.ausenteDesdeCorte) }}</td>
+                        <td>{{ moneda(o.totalAtrasado) }}</td>
+                    </tr>
+                </tbody>
+            </nz-table>
+            <div class="fila">
+                <input nz-input class="input-motivo" [(ngModel)]="motivoArchivo" placeholder="Motivo (ej. retirada por la cooperativa)" />
+                <button
+                    nz-button
+                    nzDanger
+                    nz-popconfirm
+                    [nzPopconfirmTitle]="'¿Archivar ' + seleccionadas.size + ' operación(es)?'"
+                    nzOkText="Archivar"
+                    nzCancelText="Cancelar"
+                    [disabled]="seleccionadas.size === 0"
+                    [nzLoading]="archivando"
+                    (nzOnConfirm)="archivarSeleccionadas()">
+                    <nz-icon nzType="inbox"></nz-icon> Archivar seleccionadas ({{ seleccionadas.size }})
+                </button>
+            </div>
+        </ng-container>
+    </nz-card>
+
+    <nz-collapse class="paso-card">
+        <nz-collapse-panel [nzHeader]="'Archivadas (' + archivadas.length + ')'">
+            <nz-empty *ngIf="archivadas.length === 0" nzNotFoundContent="No hay operaciones archivadas."></nz-empty>
+            <nz-table *ngIf="archivadas.length > 0" #tArch [nzData]="archivadas" nzSize="small" [nzPageSize]="20">
+                <thead><tr><th>Operación</th><th>Socio</th><th>Motivo</th><th>Archivada</th><th></th></tr></thead>
+                <tbody>
+                    <tr *ngFor="let o of tArch.data">
+                        <td>{{ o.operacion }}</td>
+                        <td>{{ o.nombre }}</td>
+                        <td>{{ o.motivoArchivo }}</td>
+                        <td>{{ o.fechaArchivo | date: 'dd/MM/yyyy' }} · {{ o.archivadoPor?.nombre }}</td>
+                        <td>
+                            <button nz-button nzSize="small" nz-popconfirm nzPopconfirmTitle="¿Reactivar esta operación?" (nzOnConfirm)="reactivar(o)">Reactivar</button>
+                        </td>
+                    </tr>
+                </tbody>
+            </nz-table>
+        </nz-collapse-panel>
+        <nz-collapse-panel [nzHeader]="'Historial de cargas (' + cargas.length + ')'">
+            <nz-empty *ngIf="cargas.length === 0" nzNotFoundContent="Todavía no se ha cargado ningún corte."></nz-empty>
+            <nz-table *ngIf="cargas.length > 0" #tCargas [nzData]="cargas" nzSize="small" [nzShowPagination]="false">
+                <thead><tr><th>Corte</th><th>Archivo</th><th>Nuevas</th><th>Actualizadas</th><th>No vinieron</th><th>Total atrasado</th><th>Cargado</th></tr></thead>
+                <tbody>
+                    <tr *ngFor="let c of tCargas.data">
+                        <td>{{ fechaCorta(c.fechaCorte) }}</td>
+                        <td>{{ c.archivo }}</td>
+                        <td>{{ c.nuevas }}</td>
+                        <td>{{ c.actualizadas }}</td>
+                        <td>{{ c.ausentes }}</td>
+                        <td>{{ moneda(c.totalAtrasado) }}</td>
+                        <td>{{ c.fecha | date: 'dd/MM/yyyy HH:mm' }} · {{ c.cargadoPor.nombre }}</td>
+                    </tr>
+                </tbody>
+            </nz-table>
+        </nz-collapse-panel>
+    </nz-collapse>
+</div>

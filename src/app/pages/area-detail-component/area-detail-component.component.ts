@@ -66,6 +66,13 @@ export class AreaDetailComponentComponent implements OnInit {
         icon: 'phone'
       },
     ],
+    'alianza-del-valle': [
+      {
+        title: 'Bitácora de cobranza',
+        route: '/alianza/cobranza',
+        icon: 'phone'
+      },
+    ],
   };
 
   constructor(

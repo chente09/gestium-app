@@ -34,6 +34,9 @@ import { IessPagosComponent } from './pages/iess-pagos/iess-pagos.component';
 import { IessNotasDuplicadasComponent } from './pages/iess-notas-duplicadas/iess-notas-duplicadas.component';
 import { IessConveniosComponent } from './pages/iess-convenios/iess-convenios.component';
 import { IessComprobantesComponent } from './pages/iess-comprobantes/iess-comprobantes.component';
+import { alianzaGuard } from './guards/alianza/alianza.guard';
+import { AlianzaCobranzaComponent } from './pages/alianza-cobranza/alianza-cobranza.component';
+import { AlianzaCargaComponent } from './pages/alianza-carga/alianza-carga.component';
 import { UnauthorizedComponent } from './pages/error/unauthorized/unauthorized.component';
 import { NotFoundComponent } from './pages/error/not-found/not-found.component';
 import { ConcursoAdminComponent } from './pages/concurso-admin/concurso-admin.component';
@@ -122,6 +125,16 @@ const tramitesIessRoutes: Routes = [
   { path: 'iess/tramites', component: IessTramitesComponent },
 ].map(withAuthAnd([tramitesIessGuard]));
 
+// Cobranza extrajudicial de Alianza del Valle (área `alianza-del-valle`).
+// La carga del corte es solo admin (AdminGuard además del de área).
+const alianzaRoutes: Routes = [
+  { path: 'alianza/cobranza', component: AlianzaCobranzaComponent },
+].map(withAuthAnd([alianzaGuard]));
+
+const alianzaAdminRoutes: Routes = [
+  { path: 'alianza/carga', component: AlianzaCargaComponent },
+].map(withAuthAnd([alianzaGuard, AdminGuard]));
+
 const errorRoutes: Routes = [
   { path: 'unauthorized', component: UnauthorizedComponent }, 
   { path: 'not-found', component: NotFoundComponent }, 
@@ -138,5 +151,7 @@ export const routes: Routes = [
   ...solicitudesAprobarRoutes,
   ...iessRoutes,
   ...tramitesIessRoutes,
+  ...alianzaRoutes,
+  ...alianzaAdminRoutes,
   ...errorRoutes
 ];

@@ -1,0 +1,93 @@
+.alianza-container {
+    padding: 16px 24px 32px;
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+.page-title {
+    margin: 12px 0 4px;
+    font-size: 22px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.page-subtitulo {
+    color: rgba(0, 0, 0, 0.45);
+    font-size: 13px;
+    margin-bottom: 16px;
+    max-width: 860px;
+}
+
+.paso-card {
+    display: block;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    border-radius: 8px;
+    margin-bottom: 16px;
+}
+
+.fila {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.aviso {
+    margin-top: 12px;
+}
+
+.resumen {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    margin-top: 12px;
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.stat {
+    background: #fafafa;
+    border: 1px solid #f0f0f0;
+    border-radius: 6px;
+    padding: 10px 12px;
+    font-size: 13px;
+    color: rgba(0, 0, 0, 0.65);
+}
+
+.num {
+    display: block;
+    font-size: 22px;
+    font-weight: 600;
+    color: rgba(0, 0, 0, 0.85);
+}
+
+.verde { color: #389e0d; }
+.naranja { color: #d46b08; }
+.rojo { color: #cf1322; }
+
+.tenue {
+    color: rgba(0, 0, 0, 0.45);
+    font-size: 13px;
+}
+
+.acciones {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.input-fecha {
+    width: 180px;
+}
+
+.input-motivo {
+    max-width: 360px;
+}

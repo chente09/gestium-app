@@ -130,6 +130,15 @@ Genera `.docx` en el cliente con `docxtemplater` + `pizzip` desde `src/assets/**
 - **Reportes/pantallas admin**: `iess-reportes` (gestión por integrante), `iess-titulos` (carga de matrices), `iess-recuperacion` (honorarios por cobrar), `iess-pagos` (carga masiva de pagos), `iess-notas-duplicadas`, `iess-cartera/:cartera`, `iess-convenios`. Navegación común: `components/iess-nav`.
 - **Trámites** (`iess-tramites`, `tramites-iess.util.ts`): servicios a clientes (radiografía, anulaciones RUC/cónyuges/finiquito, otro) con etapas por tipo (`TIPOS_TRAMITE`), honorario cobrado en abonos y costos a terceros (SUT, contrato, acta…); utilidad = cobrado − costos. Marca seguimiento tras `DIAS_SIN_MOVIMIENTO` (15). Importación desde Excel en `importador-tramites.util.ts`.
 
+### Alianza del Valle — cobranza extrajudicial (`pages/alianza-*`, `services/alianza`)
+Módulo propio del cliente Cooperativa Alianza del Valle (reemplazó a Cooprogreso). **No comparte código ni colecciones con el IESS**: el IESS solo sirve de referencia.
+- Área `alianza-del-valle` (`AREA_ALIANZA`); `alianzaGuard` deja pasar a admin, coordinador o quien tenga esa área.
+- `/alianza/cobranza`: cartera activa, búsqueda (nombre, cédula, operación o codeudor) y ficha con deuda, crédito, contacto y teléfonos. `/alianza/carga` (solo admin): sube el Excel del corte.
+- Excel de la cooperativa: título y totales arriba; la fila de encabezados se busca por nombre (`Operacion`, `identificacionTitular`…). Una fila por operación. No trae teléfonos.
+- Colecciones: `alianza_operaciones/{operacion}` (ID = nº de operación, con ceros a la izquierda), `alianza_contactos/{cedula}` (teléfonos por persona, los agrega el equipo), `alianza_cargas` (auditoría inmutable).
+- Carga por corte, como en el IESS: las nuevas se crean, las que ya están se actualizan, las que no vinieron quedan con `ausenteDesdeCorte` para revisar y un admin las **archiva** (no se borran). Una archivada que vuelve sigue archivada hasta reactivarla. Lógica pura en `operaciones.util.ts`.
+- Condonación (fases siguientes): dos modelos que se envían a la analista legal de la cooperativa: pago único y acuerdo en cuotas. Se calcula sobre el saldo de capital, que hay que confirmar con la cooperativa antes de cada pago. Pendiente: gestiones de llamada y recordatorios, acuerdos y pagos, metas e informes.
+
 ### Roles de pago (`pages/payroll`, `services/payroll`)
 Reglas laborales de Ecuador documentadas al inicio de `payroll.service.ts`: pasante $300 fijo sin IESS ni décimos; afiliado = SBU (o su remuneración propia si es mayor), IESS 9.45 %, décimo tercero (rem/12) y cuarto (SBU/12) desde el primer mes, fondos de reserva 8.33 % solo con 1 año de afiliación. Fórmulas únicas en `payroll-calculo.util.ts`. `RolPago` (mes/año, borrador|emitido) contiene `LineaRolPago[]`; el SBU anual vive en `sbuConfig`. PDF de recibos en `payroll-pdf.util.ts`.
 

@@ -138,6 +138,43 @@ service cloud.firestore {
     }
 
     // ============================================
+    // 🏦 Alianza del Valle — cobranza extrajudicial
+    // Módulo propio, independiente del IESS. Lo ve el área
+    // `alianza-del-valle`; admin/coordinador entran a todas las áreas.
+    // ============================================
+    function esDelAreaAlianza() {
+      return isAuthenticated() && isActiveUser() &&
+             (isAdminOrCoordinador() || ownsArea('alianza-del-valle'));
+    }
+
+    // Operaciones (ID = número de operación). Las crea y actualiza la carga
+    // del corte (solo admin); archivar/reactivar también es de admin.
+    match /alianza_operaciones/{operacion} {
+      allow read: if esDelAreaAlianza();
+      allow create: if isAdmin() && request.resource.data.operacion == operacion;
+      allow update: if isAdmin() && request.resource.data.operacion == resource.data.operacion;
+      allow delete: if isAdmin();
+    }
+
+    // Teléfonos por persona (ID = cédula). No vienen en el Excel: los agrega
+    // el equipo. Quien guarda queda como actualizadoPor.
+    match /alianza_contactos/{identificacion} {
+      allow read: if esDelAreaAlianza();
+      allow create, update: if esDelAreaAlianza() &&
+                               request.resource.data.identificacion == identificacion &&
+                               request.resource.data.telefonos is list &&
+                               request.resource.data.actualizadoPor.uid == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+
+    // Auditoría de cargas del corte: inmutable.
+    match /alianza_cargas/{cargaId} {
+      allow read: if esDelAreaAlianza();
+      allow create: if isAdmin() && request.resource.data.cargadoPor.uid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // ============================================
     // 📞 IESS — Bitácora de Gestiones
     // Coactivados (ID = cédula/RUC) y su historial de gestiones. Lo ve y
     // registra el área IESS; admin/coordinador entran a todas las áreas.

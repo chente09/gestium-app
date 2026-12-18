@@ -37,7 +37,7 @@ import { AlianzaTelefonosComponent } from './alianza-telefonos.component';
 import { AlianzaGestionComponent, EventoGestion } from './alianza-gestion.component';
 
 type Orden = 'sin_llamar' | 'total' | 'mora' | 'capital' | 'nombre';
-type Modo = 'cartera' | 'sin_gestion' | 'pendientes';
+type Modo = 'cartera' | 'sin_gestion' | 'pendientes' | 'proximos';
 
 // Un caso de la lista de la izquierda: la operación y, en "Mis pendientes",
 // el recordatorio que la trajo.
@@ -119,7 +119,7 @@ export class AlianzaCobranzaComponent implements OnInit, OnDestroy {
       this.gestionesService.getMisPendientes(this.uid).subscribe({
         next: p => {
           this.pendientes = p;
-          if (this.modo === 'pendientes') this.filtrar();
+          if (this.modo === 'pendientes' || this.modo === 'proximos') this.filtrar();
         },
         error: e => console.error('Error leyendo pendientes:', e)
       }),
@@ -160,9 +160,10 @@ export class AlianzaCobranzaComponent implements OnInit, OnDestroy {
   }
 
   filtrar(): void {
-    if (this.modo === 'pendientes') {
+    if (this.modo === 'pendientes' || this.modo === 'proximos') {
       const porId = new Map(this.operaciones.map(o => [o.operacion, o]));
-      this.casos = this.pendientes
+      // Pendientes = lo que toca hoy o ya venció; Próximos = fechas futuras.
+      this.casos = (this.modo === 'pendientes' ? this.recordatoriosHoy : this.recordatoriosProximos)
         .filter(p => porId.has(p.operacionId!))
         .map(p => ({ op: porId.get(p.operacionId!)!, rec: p }))
         .filter(c => coincideBusqueda(c.op, this.consulta));
@@ -191,10 +192,20 @@ export class AlianzaCobranzaComponent implements OnInit, OnDestroy {
     return this.operaciones.filter(o => !o.ultimaGestion).length;
   }
 
-  get pendientesHoy(): number {
+  private get finDeHoy(): Date {
     const fin = new Date();
     fin.setHours(23, 59, 59, 999);
-    return this.pendientes.filter(p => tocaHoy(p.fechaLimite, fin)).length;
+    return fin;
+  }
+
+  get recordatoriosHoy(): AreaActivity[] {
+    const fin = this.finDeHoy;
+    return this.pendientes.filter(p => tocaHoy(p.fechaLimite, fin));
+  }
+
+  get recordatoriosProximos(): AreaActivity[] {
+    const fin = this.finDeHoy;
+    return this.pendientes.filter(p => !tocaHoy(p.fechaLimite, fin));
   }
 
   get indiceActual(): number {

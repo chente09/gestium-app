@@ -29,9 +29,10 @@
                 <nz-radio-group class="modo-navegacion" nzSize="small" nzButtonStyle="solid" [ngModel]="modo" (ngModelChange)="cambiarModo($event)">
                     <label nz-radio-button nzValue="cartera">Cartera ({{ operaciones.length }})</label>
                     <label nz-radio-button nzValue="sin_gestion">Sin gestión ({{ sinGestion }})</label>
-                    <label nz-radio-button nzValue="pendientes" class="modo-ancho">
-                        Mis pendientes ({{ pendientes.length }})<span *ngIf="pendientesHoy" class="punto-rojo" nz-tooltip [nzTooltipTitle]="pendientesHoy + ' para hoy o vencidos'">{{ pendientesHoy }}</span>
+                    <label nz-radio-button nzValue="pendientes">
+                        Mis pendientes ({{ recordatoriosHoy.length }})<span *ngIf="recordatoriosHoy.length" class="punto-rojo" nz-tooltip nzTooltipTitle="Para hoy o vencidos">{{ recordatoriosHoy.length }}</span>
                     </label>
+                    <label nz-radio-button nzValue="proximos">Próximos ({{ recordatoriosProximos.length }})</label>
                 </nz-radio-group>
 
                 <nz-input-group [nzPrefix]="iconoBuscar">
@@ -39,7 +40,7 @@
                 </nz-input-group>
                 <ng-template #iconoBuscar><nz-icon nzType="search"></nz-icon></ng-template>
 
-                <div class="filtros" *ngIf="modo !== 'pendientes'">
+                <div class="filtros" *ngIf="modo !== 'pendientes' && modo !== 'proximos'">
                     <nz-select nzSize="small" [(ngModel)]="filtroEstado" (ngModelChange)="filtrar()" nzAllowClear nzPlaceHolder="Estado">
                         <nz-option *ngFor="let e of estados" [nzValue]="e" [nzLabel]="e"></nz-option>
                     </nz-select>
@@ -54,7 +55,7 @@
 
                 <div class="casos-cabecera">
                     <div class="casos-titulo">
-                        <strong>{{ modo === 'pendientes' ? 'Mis recordatorios' : 'Casos' }}</strong>
+                        <strong>{{ modo === 'pendientes' ? 'Para hoy y atrasados' : modo === 'proximos' ? 'Próximos recordatorios' : 'Casos' }}</strong>
                         <span class="casos-posicion">
                             <ng-container *ngIf="indiceActual >= 0">{{ indiceActual + 1 }} de </ng-container>{{ casos.length }}
                         </span>
@@ -75,7 +76,7 @@
 
                 <div class="lista-casos" *ngIf="listaAbierta">
                     <nz-empty *ngIf="casos.length === 0"
-                        [nzNotFoundContent]="modo === 'pendientes' ? 'No tienes recordatorios abiertos.' : 'Sin casos con ese filtro.'"></nz-empty>
+                        [nzNotFoundContent]="modo === 'pendientes' ? 'Nada para hoy ni atrasado.' : modo === 'proximos' ? 'No tienes recordatorios próximos.' : 'Sin casos con ese filtro.'"></nz-empty>
                     <button
                         type="button"
                         class="caso-item"

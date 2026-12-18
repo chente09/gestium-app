@@ -97,6 +97,22 @@ export interface FormGestion {
   proximaLlamada?: string | null;
 }
 
+// La agenda del área solo muestra de lunes a viernes: los recordatorios no
+// pueden caer en sábado ni domingo. `iso` = "yyyy-MM-dd" (fecha local).
+export function esFinDeSemana(iso: string): boolean {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dia = new Date(y, m - 1, d).getDay();
+  return dia === 0 || dia === 6;
+}
+
+// Fecha válida para un recordatorio: de hoy en adelante y en día hábil.
+// Devuelve el motivo si no lo es.
+export function errorFechaRecordatorio(iso: string, hoy: string, que: string): string | null {
+  if (iso < hoy) return `${que} no puede ser en una fecha pasada.`;
+  if (esFinDeSemana(iso)) return `${que} cae en fin de semana: elige de lunes a viernes.`;
+  return null;
+}
+
 // Devuelve los errores (vacío = se puede guardar). `hoy` = "yyyy-MM-dd".
 export function validarGestion(f: FormGestion, hoy: string): string[] {
   const errores: string[] = [];
@@ -108,11 +124,17 @@ export function validarGestion(f: FormGestion, hoy: string): string[] {
   if (!f.observacion?.trim()) errores.push('Escribe una observación de la gestión.');
   if (def.requiere === 'promesa') {
     if (!f.promesaFecha) errores.push('Indica la fecha de la promesa de pago.');
-    else if (f.promesaFecha < hoy) errores.push('La fecha de la promesa no puede ser pasada.');
+    else {
+      const e = errorFechaRecordatorio(f.promesaFecha, hoy, 'La fecha de la promesa');
+      if (e) errores.push(e);
+    }
     if (!f.promesaMonto || f.promesaMonto <= 0) errores.push('Indica el monto prometido.');
   }
   if (def.requiere === 'rellamada' && !f.proximaLlamada) errores.push('Indica cuándo volver a llamar.');
-  if (f.proximaLlamada && f.proximaLlamada < hoy) errores.push('La próxima llamada no puede ser en una fecha pasada.');
+  if (f.proximaLlamada) {
+    const e = errorFechaRecordatorio(f.proximaLlamada, hoy, 'La próxima llamada');
+    if (e) errores.push(e);
+  }
   return errores;
 }
 

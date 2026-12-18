@@ -1,6 +1,7 @@
 import {
   FormGestion,
   armarGestion,
+  esFinDeSemana,
   puedeModificar,
   resumirDia,
   telefonosTrasGestion,
@@ -26,6 +27,15 @@ describe('gestiones.util (Alianza del Valle)', () => {
       expect(validarGestion(base({ resultado: 'promesa_pago' }), HOY).length).toBe(2);
       expect(validarGestion(base({ resultado: 'promesa_pago', promesaFecha: '2026-12-01', promesaMonto: 50 }), HOY).length).toBe(1);
       expect(validarGestion(base({ resultado: 'promesa_pago', promesaFecha: HOY, promesaMonto: 50 }), HOY)).toEqual([]);
+    });
+
+    it('no acepta recordatorios en fin de semana', () => {
+      // 2026-12-12 es sábado y 2026-12-13 domingo; 2026-12-14 lunes.
+      expect(esFinDeSemana('2026-12-12')).toBeTrue();
+      expect(esFinDeSemana('2026-12-13')).toBeTrue();
+      expect(esFinDeSemana('2026-12-14')).toBeFalse();
+      expect(validarGestion(base({ resultado: 'volver_llamar', proximaLlamada: '2026-12-12' }), HOY)[0]).toContain('fin de semana');
+      expect(validarGestion(base({ resultado: 'promesa_pago', promesaFecha: '2026-12-13', promesaMonto: 10 }), HOY)[0]).toContain('fin de semana');
     });
 
     it('volver a llamar pide la fecha', () => {

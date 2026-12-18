@@ -16,6 +16,7 @@ import { NzAlertModule } from 'ng-zorro-antd/alert';
 import { NzPopconfirmModule } from 'ng-zorro-antd/popconfirm';
 import { NzToolTipModule } from 'ng-zorro-antd/tooltip';
 import { NzEmptyModule } from 'ng-zorro-antd/empty';
+import { NzDatePickerModule } from 'ng-zorro-antd/date-picker';
 import { NzMessageService } from 'ng-zorro-antd/message';
 
 import { AlianzaService } from '../../services/alianza/alianza.service';
@@ -27,6 +28,8 @@ import {
   ESTADOS_TELEFONO,
   OperacionGuardada,
   fechaCorta,
+  fechaIso,
+  formatoTelefono,
   moneda
 } from '../../services/alianza/operaciones.util';
 import {
@@ -36,6 +39,8 @@ import {
   RESULTADOS,
   ResultadoLlamada,
   armarGestion,
+  errorFechaRecordatorio,
+  esFinDeSemana,
   puedeModificar,
   ultimaObservacionGeneral,
   validarGestion
@@ -52,16 +57,19 @@ interface OpcionTelefono {
   quien: 'titular' | 'codeudor';
 }
 
-// Tarjetas de la ficha de Alianza: seguimientos abiertos, nueva gestión,
-// (teléfonos, proyectados desde la página) e historial de gestiones.
+// Tarjetas de la ficha de Alianza: teléfonos (proyectados desde la página),
+// seguimientos abiertos, nueva gestión e historial de gestiones.
 @Component({
   selector: 'app-alianza-gestion',
   standalone: true,
   imports: [
     CommonModule, FormsModule, NzButtonModule, NzCardModule, NzIconModule, NzInputModule, NzInputNumberModule,
-    NzSelectModule, NzRadioModule, NzFormModule, NzTagModule, NzAlertModule, NzPopconfirmModule, NzToolTipModule, NzEmptyModule
+    NzSelectModule, NzRadioModule, NzFormModule, NzTagModule, NzAlertModule, NzPopconfirmModule, NzToolTipModule, NzEmptyModule, NzDatePickerModule
   ],
   template: `
+    <!-- Teléfonos primero: es lo que se necesita para llamar y para registrar la gestión -->
+    <ng-content select="[telefonos]"></ng-content>
+
     <!-- Seguimientos abiertos: si alguien ya tiene uno agendado, se ve acá -->
     <nz-card *ngIf="recordatorios.length" class="ficha-card" [nzTitle]="'Seguimientos abiertos (' + recordatorios.length + ')'" [nzBodyStyle]="{ padding: '12px 16px' }">
       <div class="recordatorio" *ngFor="let r of recordatorios" [class.vencido]="vencido(r)">
@@ -70,8 +78,8 @@ interface OpcionTelefono {
           <b>{{ r.fechaLimite | date: 'dd/MM/yyyy' }}</b> · {{ r.titulo.startsWith('Promesa') ? 'Promesa de pago' : 'Volver a llamar' }}
           <div class="tenue">{{ r.descripcion }} · {{ r.responsableNombre }}</div>
         </div>
-        <input nz-input nzSize="small" type="date" class="input-fecha" [min]="hoy" [ngModel]="''" (ngModelChange)="reprogramar(r, $event)"
-          nz-tooltip nzTooltipTitle="Reprogramar" aria-label="Reprogramar" />
+        <nz-date-picker nzSize="small" class="input-fecha" nzFormat="dd/MM/yyyy" nzPlaceHolder="Reprogramar" [nzDisabledDate]="noHabil"
+          [ngModel]="null" (ngModelChange)="reprogramar(r, $event)" aria-label="Reprogramar"></nz-date-picker>
         <button nz-button nzSize="small" (click)="completar(r)" [nzLoading]="ocupado === r.id">
           <nz-icon nzType="check"></nz-icon> Cumplido
         </button>
@@ -113,7 +121,8 @@ interface OpcionTelefono {
               <nz-form-item>
                 <nz-form-label nzRequired>Fecha de pago</nz-form-label>
                 <nz-form-control>
-                  <input nz-input type="date" [min]="hoy" [(ngModel)]="form.promesaFecha" />
+                  <nz-date-picker class="ancho" nzFormat="dd/MM/yyyy" nzPlaceHolder="Lunes a viernes" [nzDisabledDate]="noHabil"
+                    [ngModel]="fechaPromesa" (ngModelChange)="cambiarPromesa($event)"></nz-date-picker>
                 </nz-form-control>
               </nz-form-item>
             </ng-container>
@@ -121,7 +130,8 @@ interface OpcionTelefono {
             <nz-form-item>
               <nz-form-label [nzRequired]="requiere === 'rellamada'">{{ requiere === 'rellamada' ? 'Volver a llamar el' : 'Próxima llamada (opcional)' }}</nz-form-label>
               <nz-form-control>
-                <input nz-input type="date" [min]="hoy" [(ngModel)]="form.proximaLlamada" />
+                <nz-date-picker class="ancho" nzFormat="dd/MM/yyyy" nzPlaceHolder="Lunes a viernes" [nzDisabledDate]="noHabil"
+                  [ngModel]="fechaRellamada" (ngModelChange)="cambiarRellamada($event)"></nz-date-picker>
               </nz-form-control>
             </nz-form-item>
           </div>
@@ -155,8 +165,6 @@ interface OpcionTelefono {
       </div>
     </nz-card>
 
-    <ng-content select="[telefonos]"></ng-content>
-
     <nz-card class="ficha-card" [nzTitle]="'Historial de gestiones (' + gestiones.length + ')'" [nzBodyStyle]="{ padding: '0 16px' }">
       <nz-empty *ngIf="gestiones.length === 0" class="vacio" nzNotFoundContent="Todavía no hay gestiones para esta operación."></nz-empty>
       <div class="gestion" *ngFor="let g of gestiones">
@@ -164,7 +172,7 @@ interface OpcionTelefono {
           <nz-tag [nzColor]="def(g.resultado).color">{{ def(g.resultado).texto }}</nz-tag>
           <span class="g-fecha">{{ g.fecha | date: 'dd/MM/yyyy HH:mm' }}</span>
           <span class="tenue">· {{ g.realizadoPor.nombre }}</span>
-          <span class="tenue" *ngIf="g.telefono">· {{ g.telefono }}</span>
+          <span class="tenue" *ngIf="g.telefono">· {{ formatoTelefono(g.telefono) }}</span>
           <nz-icon *ngIf="g.editadoPor" nzType="edit" class="tenue" nz-tooltip [nzTooltipTitle]="'Corregida por ' + g.editadoPor.nombre"></nz-icon>
           <span class="espacio"></span>
           <ng-container *ngIf="puede(g)">
@@ -204,7 +212,7 @@ interface OpcionTelefono {
     .recordatorio { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; margin-bottom: 6px; border: 1px solid #d3adf7; background: #f9f0ff; border-radius: 6px; }
     .recordatorio.vencido { border-color: #ffa39e; background: #fff1f0; }
     .rec-texto { flex: 1 1 220px; }
-    .input-fecha { width: 150px; }
+    .input-fecha { width: 140px; }
     .grupo { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
     .grupo-titulo { font-size: 12px; color: rgba(0, 0, 0, 0.45); }
     .radios { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -234,6 +242,7 @@ export class AlianzaGestionComponent implements OnChanges, OnDestroy {
   readonly grupos = GRUPOS_RESULTADO;
   readonly moneda = moneda;
   readonly fechaCorta = fechaCorta;
+  readonly formatoTelefono = formatoTelefono;
   readonly esAdmin: boolean;
   readonly uid: string;
   hoy: string;
@@ -301,8 +310,8 @@ export class AlianzaGestionComponent implements OnChanges, OnDestroy {
         next: ([titular, codeudor]) => {
           this.contactos = { titular, codeudor };
           this.opcionesTelefono = [
-            ...(titular?.telefonos ?? []).map(t => ({ numero: t.numero, quien: 'titular' as const, etiqueta: `${t.numero} · titular · ${ESTADOS_TELEFONO[t.estado].texto}` })),
-            ...(codeudor?.telefonos ?? []).map(t => ({ numero: t.numero, quien: 'codeudor' as const, etiqueta: `${t.numero} · codeudor · ${ESTADOS_TELEFONO[t.estado].texto}` }))
+            ...(titular?.telefonos ?? []).map(t => ({ numero: t.numero, quien: 'titular' as const, etiqueta: `${formatoTelefono(t.numero)} · titular · ${ESTADOS_TELEFONO[t.estado].texto}` })),
+            ...(codeudor?.telefonos ?? []).map(t => ({ numero: t.numero, quien: 'codeudor' as const, etiqueta: `${formatoTelefono(t.numero)} · codeudor · ${ESTADOS_TELEFONO[t.estado].texto}` }))
           ];
         },
         error: e => console.error('Error leyendo teléfonos:', e)
@@ -314,7 +323,32 @@ export class AlianzaGestionComponent implements OnChanges, OnDestroy {
     this.subs.forEach(s => s.unsubscribe());
   }
 
+  // Calendarios: solo días hábiles (la agenda muestra lunes a viernes) y de
+  // hoy en adelante. Función flecha: el datepicker la llama sin `this`.
+  readonly noHabil = (d: Date): boolean => {
+    const iso = fechaIso(d);
+    return iso < this.gestionesService.hoy() || esFinDeSemana(iso);
+  };
+
+  // El calendario necesita el MISMO objeto Date entre revisiones: si se le
+  // pasara uno nuevo en cada ciclo (new Date en la plantilla) se actualizaría
+  // sin parar y cuelga la pantalla. Por eso se guardan aparte del formulario.
+  fechaPromesa: Date | null = null;
+  fechaRellamada: Date | null = null;
+
+  cambiarPromesa(d: Date | null): void {
+    this.fechaPromesa = d;
+    this.form.promesaFecha = d ? fechaIso(d) : null;
+  }
+
+  cambiarRellamada(d: Date | null): void {
+    this.fechaRellamada = d;
+    this.form.proximaLlamada = d ? fechaIso(d) : null;
+  }
+
   private vacio(observacionGeneral: string): FormGestion {
+    this.fechaPromesa = null;
+    this.fechaRellamada = null;
     return { resultado: null, telefono: null, observacion: '', observacionGeneral, promesaFecha: null, promesaMonto: null, proximaLlamada: null };
   }
 
@@ -429,10 +463,12 @@ export class AlianzaGestionComponent implements OnChanges, OnDestroy {
     }
   }
 
-  async reprogramar(r: AreaActivity, iso: string): Promise<void> {
-    if (!r.id || !iso) return;
-    if (iso < this.gestionesService.hoy()) {
-      this.message.warning('Elige una fecha de hoy en adelante.');
+  async reprogramar(r: AreaActivity, fecha: Date | null): Promise<void> {
+    if (!r.id || !fecha) return;
+    const iso = fechaIso(fecha);
+    const error = errorFechaRecordatorio(iso, this.gestionesService.hoy(), 'La nueva fecha');
+    if (error) {
+      this.message.warning(error);
       return;
     }
     try {

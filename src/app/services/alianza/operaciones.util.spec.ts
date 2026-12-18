@@ -7,7 +7,9 @@ import {
   coincideBusqueda,
   leerCartera,
   normalizarIdentificacion,
+  formatoTelefono,
   normalizarTelefono,
+  validarTelefono,
   resumirCartera
 } from './operaciones.util';
 
@@ -153,6 +155,29 @@ describe('operaciones.util (Alianza del Valle)', () => {
       expect(normalizarTelefono('+593995016658')).toBe('0995016658');
       expect(normalizarTelefono('022345678')).toBe('022345678');
       expect(normalizarTelefono('12345')).toBeNull();
+    });
+
+    it('validarTelefono: Ecuador completa el 0 y explica el error', () => {
+      expect(validarTelefono('995016658').numero).toBe('0995016658');
+      expect(validarTelefono('593995016658').numero).toBe('0995016658');
+      expect(validarTelefono('09999993537532').error).toContain('10 dígitos');
+      expect(validarTelefono('0223456').error).toContain('9 dígitos');
+      expect(validarTelefono('abc').error).toContain('números');
+      expect(validarTelefono('').error).toBeTruthy();
+    });
+
+    it('validarTelefono: extranjeros en formato internacional', () => {
+      expect(validarTelefono('300 123 4567', '57').numero).toBe('+573001234567');
+      expect(validarTelefono('30012345', '57').error).toContain('10 dígitos');
+      expect(validarTelefono('612345678', 'otro', '+33').numero).toBe('+33612345678');
+      expect(validarTelefono('612345678', 'otro', '').error).toContain('código');
+      expect(validarTelefono('+573001234567').numero).toBe('+573001234567');
+      expect(validarTelefono('+593995016658').numero).toBe('0995016658');
+    });
+
+    it('formatoTelefono separa el código de país', () => {
+      expect(formatoTelefono('+573001234567')).toBe('+57 3001234567');
+      expect(formatoTelefono('0995016658')).toBe('0995016658');
     });
 
     it('coincideBusqueda por nombre en cualquier orden, cédula, operación o codeudor', () => {

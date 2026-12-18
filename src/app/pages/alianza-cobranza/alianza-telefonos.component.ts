@@ -17,8 +17,12 @@ import {
   ESTADOS_TELEFONO,
   EstadoTelefono,
   TelefonoContacto,
+  CODIGO_ECUADOR,
+  CODIGO_OTRO,
+  PAISES_TELEFONO,
   agregarTelefono,
-  normalizarTelefono
+  formatoTelefono,
+  validarTelefono
 } from '../../services/alianza/operaciones.util';
 
 // Teléfonos de una persona (titular o codeudor). No vienen en el Excel de la
@@ -39,7 +43,7 @@ import {
       <div *ngIf="!cargando && telefonos.length === 0" class="tenue">Sin teléfonos todavía.</div>
 
       <div class="telefono" *ngFor="let t of telefonos; let i = index">
-        <a class="numero" [href]="'tel:' + t.numero">{{ t.numero }}</a>
+        <a class="numero" [href]="'tel:' + t.numero">{{ formato(t.numero) }}</a>
         <nz-select nzSize="small" class="estado" [ngModel]="t.estado" (ngModelChange)="cambiarEstado(i, $event)" [nzDisabled]="guardando">
           <nz-option *ngFor="let e of estados" [nzValue]="e.value" [nzLabel]="e.texto"></nz-option>
         </nz-select>
@@ -51,11 +55,23 @@ import {
       </div>
 
       <div class="nuevo">
-        <input nz-input nzSize="small" class="input-numero" [(ngModel)]="nuevoNumero" placeholder="09XXXXXXXX o fijo 02XXXXXXX" (keyup.enter)="agregar()" />
-        <input nz-input nzSize="small" class="input-nota" [(ngModel)]="nuevaNota" placeholder="Nota (opcional, ej. de la esposa)" (keyup.enter)="agregar()" />
-        <button nz-button nzSize="small" nzType="primary" class="brand-btn" [nzLoading]="guardando" [disabled]="!nuevoNumero.trim()" (click)="agregar()">
+        <nz-select nzSize="small" class="select-pais" [(ngModel)]="pais" (ngModelChange)="revisar()" [nzDropdownMatchSelectWidth]="false" aria-label="País">
+          <nz-option *ngFor="let p of paises" [nzValue]="p.codigo" [nzLabel]="'+' + p.codigo + ' ' + p.nombre"></nz-option>
+          <nz-option [nzValue]="codigoOtro" nzLabel="Otro código"></nz-option>
+        </nz-select>
+        <input *ngIf="pais === codigoOtro" nz-input nzSize="small" class="input-codigo" [(ngModel)]="otroCodigo" (ngModelChange)="revisar()"
+          placeholder="+ código" maxlength="5" inputmode="tel" aria-label="Código del país" />
+        <input nz-input nzSize="small" class="input-numero" [class.invalido]="nuevoNumero && error" [(ngModel)]="nuevoNumero" (ngModelChange)="revisar()"
+          [placeholder]="pais === codigoEcuador ? '09XXXXXXXX o fijo 02XXXXXXX' : 'Número sin el código'" maxlength="20" inputmode="tel"
+          (keyup.enter)="agregar()" aria-label="Número" />
+        <input nz-input nzSize="small" class="input-nota" [(ngModel)]="nuevaNota" placeholder="Nota (opcional, ej. de la esposa)" maxlength="80" (keyup.enter)="agregar()" />
+        <button nz-button nzSize="small" nzType="primary" class="brand-btn" [nzLoading]="guardando" [disabled]="!valido" (click)="agregar()">
           <nz-icon nzType="plus"></nz-icon> Agregar
         </button>
+      </div>
+      <div class="ayuda" *ngIf="nuevoNumero">
+        <span *ngIf="error" class="error">{{ error }}</span>
+        <span *ngIf="!error && valido" class="ok">Se guardará como {{ formato(valido) }}</span>
       </div>
     </div>
   `,
@@ -68,7 +84,14 @@ import {
     .estado { width: 190px; }
     .nota { flex: 1 1 120px; }
     .nuevo { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .select-pais { width: 150px; }
+    .input-codigo { width: 80px; }
     .input-numero { width: 190px; }
+    .invalido { border-color: #ff4d4f; }
+    .ayuda { margin-top: 4px; font-size: 12px; }
+    .error { color: #cf1322; }
+    .ok { color: #389e0d; }
+    .brand-btn.ant-btn-primary { background-color: #001529; border-color: #001529; }
     .input-nota { flex: 1 1 160px; }
   `]
 })
@@ -82,8 +105,18 @@ export class AlianzaTelefonosComponent implements OnChanges, OnDestroy {
   telefonos: TelefonoContacto[] = [];
   cargando = true;
   guardando = false;
+  readonly paises = PAISES_TELEFONO;
+  readonly codigoEcuador = CODIGO_ECUADOR;
+  readonly codigoOtro = CODIGO_OTRO;
+  readonly formato = formatoTelefono;
+
+  pais = CODIGO_ECUADOR;
+  otroCodigo = '';
   nuevoNumero = '';
   nuevaNota = '';
+  // Validación en vivo: número listo para guardar o el motivo por el que no.
+  valido: string | null = null;
+  error = '';
   private sub?: Subscription;
 
   constructor(private alianzaService: AlianzaService, private message: NzMessageService) { }
@@ -102,21 +135,28 @@ export class AlianzaTelefonosComponent implements OnChanges, OnDestroy {
     this.sub?.unsubscribe();
   }
 
+  revisar(): void {
+    if (!this.nuevoNumero.trim()) {
+      this.valido = null;
+      this.error = '';
+      return;
+    }
+    const r = validarTelefono(this.nuevoNumero, this.pais, this.otroCodigo);
+    this.valido = r.numero ?? null;
+    this.error = r.error ?? (this.valido && this.telefonos.some(t => t.numero === this.valido) ? 'Ese número ya está registrado.' : '');
+    if (this.error) this.valido = null;
+  }
+
   async agregar(): Promise<void> {
-    const numero = normalizarTelefono(this.nuevoNumero);
-    if (!numero) {
-      this.message.warning('Número no válido: celular 09XXXXXXXX o fijo con código de provincia (02XXXXXXX).');
-      return;
-    }
-    if (this.telefonos.some(t => t.numero === numero)) {
-      this.message.info('Ese número ya está registrado.');
-      return;
-    }
+    this.revisar();
+    const numero = this.valido;
+    if (!numero) return;
     const nuevo: TelefonoContacto = { numero, estado: 'sin_verificar', agregadoPor: this.alianzaService.quien(), fecha: new Date() };
     if (this.nuevaNota.trim()) nuevo.nota = this.nuevaNota.trim();
     if (await this.guardar(agregarTelefono(this.telefonos, nuevo))) {
       this.nuevoNumero = '';
       this.nuevaNota = '';
+      this.revisar();
     }
   }
 

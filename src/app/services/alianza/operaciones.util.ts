@@ -456,13 +456,82 @@ export interface ContactoAlianza {
   fechaActualizacion: Date;
 }
 
-// Celular 09XXXXXXXX, fijo con código de provincia 0[2-7]XXXXXXX, o +593…
-export function normalizarTelefono(valor: string): string | null {
-  let t = (valor ?? '').replace(/[\s\-().]/g, '');
-  if (t.startsWith('+593')) t = '0' + t.slice(4);
-  else if (t.startsWith('593') && t.length >= 11) t = '0' + t.slice(3);
-  if (/^09\d{8}$/.test(t) || /^0[2-7]\d{7}$/.test(t)) return t;
-  return null;
+// Países para el selector del teléfono. Ecuador primero (casi todos los
+// socios); `digitos` = largo del número nacional sin el código de país.
+export interface PaisTelefono {
+  codigo: string; // sin "+"
+  nombre: string;
+  digitos: [number, number];
+}
+
+export const CODIGO_ECUADOR = '593';
+export const CODIGO_OTRO = 'otro';
+
+export const PAISES_TELEFONO: PaisTelefono[] = [
+  { codigo: '593', nombre: 'Ecuador', digitos: [9, 10] },
+  { codigo: '57', nombre: 'Colombia', digitos: [10, 10] },
+  { codigo: '51', nombre: 'Perú', digitos: [9, 9] },
+  { codigo: '58', nombre: 'Venezuela', digitos: [10, 10] },
+  { codigo: '1', nombre: 'EE.UU. / Canadá', digitos: [10, 10] },
+  { codigo: '34', nombre: 'España', digitos: [9, 9] },
+  { codigo: '39', nombre: 'Italia', digitos: [9, 11] },
+  { codigo: '56', nombre: 'Chile', digitos: [9, 9] },
+  { codigo: '54', nombre: 'Argentina', digitos: [10, 11] },
+  { codigo: '52', nombre: 'México', digitos: [10, 10] }
+];
+
+export type ResultadoTelefono = { numero: string; error?: undefined } | { numero?: undefined; error: string };
+
+const limpiarTelefono = (v: string) => (v ?? '').replace(/[\s\-().]/g, '');
+
+// Ecuador: celular 09XXXXXXXX o fijo con código de provincia 0[2-7]XXXXXXX
+// (se guarda en formato local, con el 0). Si se escribe sin el 0 o con
+// +593 / 593 delante, se completa. Otro país: se guarda como +<código><número>.
+// `codigoOtro` es el código escrito a mano cuando el país es "Otro".
+export function validarTelefono(valor: string, codigoPais: string = CODIGO_ECUADOR, codigoOtro = ''): ResultadoTelefono {
+  let t = limpiarTelefono(valor);
+  if (!t) return { error: 'Escribe el número.' };
+
+  // Número completo con "+" delante: manda el código que trae.
+  if (t.startsWith('+')) {
+    const digitos = t.slice(1);
+    if (!/^\d+$/.test(digitos)) return { error: 'Solo números después del +.' };
+    if (digitos.startsWith(CODIGO_ECUADOR)) return validarTelefono(digitos.slice(3), CODIGO_ECUADOR);
+    if (digitos.length < 8 || digitos.length > 15) return { error: 'Un número internacional tiene entre 8 y 15 dígitos con el código de país.' };
+    return { numero: '+' + digitos };
+  }
+  if (!/^\d+$/.test(t)) return { error: 'Solo se aceptan números.' };
+
+  if (codigoPais === CODIGO_ECUADOR) {
+    if (t.startsWith(CODIGO_ECUADOR) && t.length >= 11) t = t.slice(3);
+    if (!t.startsWith('0')) t = '0' + t;
+    if (/^09\d{8}$/.test(t) || /^0[2-7]\d{7}$/.test(t)) return { numero: t };
+    if (t.startsWith('09')) return { error: `El celular tiene 10 dígitos (09 + 8). Tiene ${t.length}.` };
+    if (/^0[2-7]/.test(t)) return { error: `El fijo tiene 9 dígitos (código de provincia + 7). Tiene ${t.length}.` };
+    return { error: 'En Ecuador empieza con 09 (celular) o con el código de provincia 02–07 (fijo).' };
+  }
+
+  const pais = PAISES_TELEFONO.find(p => p.codigo === codigoPais);
+  const codigo = pais ? pais.codigo : limpiarTelefono(codigoOtro).replace(/^\+/, '');
+  if (!/^\d{1,4}$/.test(codigo)) return { error: 'Escribe el código del país (1 a 4 dígitos, ej. 57).' };
+  t = t.replace(/^0+/, '');
+  const [min, max] = pais ? pais.digitos : [6, 15 - codigo.length];
+  if (t.length < min || t.length > max) {
+    return { error: min === max ? `Para ${pais!.nombre} son ${min} dígitos. Tiene ${t.length}.` : `Debe tener entre ${min} y ${max} dígitos. Tiene ${t.length}.` };
+  }
+  return { numero: '+' + codigo + t };
+}
+
+// Atajo para quien solo necesita el número válido (o null).
+export function normalizarTelefono(valor: string, codigoPais: string = CODIGO_ECUADOR, codigoOtro = ''): string | null {
+  return validarTelefono(valor, codigoPais, codigoOtro).numero ?? null;
+}
+
+// Para mostrar: los internacionales separan el código ("+57 3001234567").
+export function formatoTelefono(numero: string): string {
+  if (!numero.startsWith('+')) return numero;
+  const pais = PAISES_TELEFONO.filter(p => numero.startsWith('+' + p.codigo)).sort((a, b) => b.codigo.length - a.codigo.length)[0];
+  return pais ? `+${pais.codigo} ${numero.slice(pais.codigo.length + 1)}` : numero;
 }
 
 export function agregarTelefono(lista: TelefonoContacto[], nuevo: TelefonoContacto): TelefonoContacto[] {

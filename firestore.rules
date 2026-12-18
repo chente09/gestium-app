@@ -245,7 +245,7 @@ service cloud.firestore {
       // creador quedan fijos.
       allow update: if esDelAreaIess() &&
                        request.resource.data.diff(resource.data).affectedKeys()
-                         .hasOnly(['nombre', 'nombreBusqueda', 'nombrePalabras', 'cartera', 'representanteLegal', 'telefono', 'correo']);
+                         .hasOnly(['nombre', 'nombreBusqueda', 'nombrePalabras', 'cartera', 'representanteLegal', 'representanteCedula', 'telefono', 'correo']);
 
       allow delete: if isAdmin();
     }

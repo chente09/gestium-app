@@ -331,12 +331,20 @@
                         </nz-form-control>
                     </nz-form-item>
 
-                    <nz-form-item>
-                        <nz-form-label>Representante legal</nz-form-label>
-                        <nz-form-control>
-                            <input nz-input formControlName="representanteLegal" placeholder="Opcional" />
-                        </nz-form-control>
-                    </nz-form-item>
+                    <div class="alta-grid">
+                        <nz-form-item>
+                            <nz-form-label>Representante legal</nz-form-label>
+                            <nz-form-control>
+                                <input nz-input formControlName="representanteLegal" placeholder="Solo el nombre (sale en el correo)" />
+                            </nz-form-control>
+                        </nz-form-item>
+                        <nz-form-item>
+                            <nz-form-label>Cédula del representante</nz-form-label>
+                            <nz-form-control nzErrorTip="10 dígitos, solo números">
+                                <input nz-input formControlName="representanteCedula" maxlength="10" inputmode="numeric" placeholder="Opcional" />
+                            </nz-form-control>
+                        </nz-form-item>
+                    </div>
 
                     <div class="alta-grid">
                         <nz-form-item>
@@ -370,8 +378,8 @@
                         <div>
                             <h2 class="ficha-nombre">{{ seleccionado.nombre }}</h2>
                             <span class="ficha-cedula">{{ seleccionado.cedula }}</span>
-                            <div class="ficha-contacto" *ngIf="seleccionado.representanteLegal || seleccionado.telefono || seleccionado.correo">
-                                <span *ngIf="seleccionado.representanteLegal"><nz-icon nzType="user"></nz-icon> {{ seleccionado.representanteLegal }}</span>
+                            <div class="ficha-contacto" *ngIf="seleccionado.representanteLegal || seleccionado.representanteCedula || seleccionado.telefono || seleccionado.correo">
+                                <span *ngIf="seleccionado.representanteLegal"><nz-icon nzType="user"></nz-icon> {{ seleccionado.representanteLegal }}<ng-container *ngIf="seleccionado.representanteCedula"> · C.I. {{ seleccionado.representanteCedula }}</ng-container></span>
                                 <span *ngIf="seleccionado.telefono"><nz-icon nzType="phone"></nz-icon> {{ seleccionado.telefono }}</span>
                                 <span *ngIf="seleccionado.correo"><nz-icon nzType="mail"></nz-icon> {{ seleccionado.correo }}</span>
                             </div>
@@ -1032,12 +1040,20 @@
                     </nz-select>
                 </nz-form-control>
             </nz-form-item>
-            <nz-form-item>
-                <nz-form-label>Representante legal</nz-form-label>
-                <nz-form-control>
-                    <input nz-input formControlName="representanteLegal" placeholder="Opcional" />
-                </nz-form-control>
-            </nz-form-item>
+            <div class="alta-grid">
+                <nz-form-item>
+                    <nz-form-label>Representante legal</nz-form-label>
+                    <nz-form-control>
+                        <input nz-input formControlName="representanteLegal" placeholder="Solo el nombre (sale en el correo)" />
+                    </nz-form-control>
+                </nz-form-item>
+                <nz-form-item>
+                    <nz-form-label>Cédula del representante</nz-form-label>
+                    <nz-form-control nzErrorTip="10 dígitos, solo números">
+                        <input nz-input formControlName="representanteCedula" maxlength="10" inputmode="numeric" placeholder="Opcional" />
+                    </nz-form-control>
+                </nz-form-item>
+            </div>
             <nz-form-item>
                 <nz-form-label>Teléfono</nz-form-label>
                 <nz-form-control>

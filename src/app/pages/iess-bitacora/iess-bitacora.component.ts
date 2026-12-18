@@ -362,6 +362,7 @@ export class IessBitacoraComponent implements OnInit, OnDestroy {
       nombre: ['', [Validators.required, Validators.pattern(/\S/)]],
       cartera: [null, Validators.required],
       representanteLegal: [''],
+      representanteCedula: ['', Validators.pattern(/^\d{10}$/)],
       telefono: [''],
       correo: ['']
     });
@@ -370,6 +371,7 @@ export class IessBitacoraComponent implements OnInit, OnDestroy {
       nombre: ['', [Validators.required, Validators.pattern(/\S/)]],
       cartera: [null, Validators.required],
       representanteLegal: [''],
+      representanteCedula: ['', Validators.pattern(/^\d{10}$/)],
       telefono: [''],
       correo: ['']
     });
@@ -1109,6 +1111,7 @@ export class IessBitacoraComponent implements OnInit, OnDestroy {
       nombre: this.seleccionado.nombre,
       cartera: this.seleccionado.cartera,
       representanteLegal: this.seleccionado.representanteLegal ?? '',
+      representanteCedula: this.seleccionado.representanteCedula ?? '',
       telefono: this.seleccionado.telefono ?? '',
       correo: this.seleccionado.correo ?? ''
     });

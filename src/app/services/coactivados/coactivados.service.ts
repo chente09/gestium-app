@@ -61,6 +61,9 @@ export interface Coactivado {
   cartera: string;
   // El Excel del IESS no trae esto — se completa a mano cuando se conoce.
   representanteLegal?: string;
+  // Cédula del representante legal: va aparte del nombre porque el nombre es lo
+  // que sale en el "Estimado:" del aviso por correo.
+  representanteCedula?: string;
   telefono?: string;
   correo?: string;
   creadoPor: { uid: string; nombre: string };
@@ -244,6 +247,7 @@ export class CoactivadosService {
     nombre: string;
     cartera: string;
     representanteLegal?: string;
+    representanteCedula?: string;
     telefono?: string;
     correo?: string;
   }): Promise<Coactivado> {
@@ -263,6 +267,7 @@ export class CoactivadosService {
       fechaCreacion: new Date()
     };
     if (data.representanteLegal) coactivado.representanteLegal = data.representanteLegal;
+    if (data.representanteCedula) coactivado.representanteCedula = normalizarCedula(data.representanteCedula);
     if (data.telefono) coactivado.telefono = data.telefono;
     if (data.correo) coactivado.correo = data.correo;
 
@@ -281,7 +286,7 @@ export class CoactivadosService {
   // dato guardado (deleteField), no lo deja con texto vacío.
   async actualizar(
     actual: Coactivado,
-    cambios: { nombre: string; cartera: string; representanteLegal?: string; telefono?: string; correo?: string }
+    cambios: { nombre: string; cartera: string; representanteLegal?: string; representanteCedula?: string; telefono?: string; correo?: string }
   ): Promise<Coactivado> {
     const nombre = normalizarNombre(cambios.nombre);
     const patch: Record<string, any> = {
@@ -291,12 +296,14 @@ export class CoactivadosService {
       cartera: cambios.cartera
     };
     patch['representanteLegal'] = cambios.representanteLegal ? cambios.representanteLegal.trim() : deleteField();
+    const representanteCedula = normalizarCedula(cambios.representanteCedula ?? '');
+    patch['representanteCedula'] = representanteCedula ? representanteCedula : deleteField();
     patch['telefono'] = cambios.telefono ? cambios.telefono.trim() : deleteField();
     patch['correo'] = cambios.correo ? cambios.correo.trim() : deleteField();
 
     const ref = doc(this.firestore, `${this.collectionName}/${actual.cedula}`);
     await updateDoc(ref, patch);
-    const { representanteLegal, telefono, correo, ...resto } = actual;
+    const { representanteLegal, representanteCedula: _cedulaAnterior, telefono, correo, ...resto } = actual;
     return {
       ...resto,
       nombre,
@@ -304,6 +311,7 @@ export class CoactivadosService {
       nombrePalabras: palabrasBusqueda(nombre),
       cartera: cambios.cartera,
       ...(cambios.representanteLegal ? { representanteLegal: cambios.representanteLegal.trim() } : {}),
+      ...(representanteCedula ? { representanteCedula } : {}),
       ...(cambios.telefono ? { telefono: cambios.telefono.trim() } : {}),
       ...(cambios.correo ? { correo: cambios.correo.trim() } : {})
     };

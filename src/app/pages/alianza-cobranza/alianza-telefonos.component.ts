@@ -91,7 +91,7 @@ import {
     .ayuda { margin-top: 4px; font-size: 12px; }
     .error { color: #cf1322; }
     .ok { color: #389e0d; }
-    .brand-btn.ant-btn-primary { background-color: #001529; border-color: #001529; }
+    .brand-btn.ant-btn-primary:not([disabled]) { background-color: #001529; border-color: #001529; }
     .input-nota { flex: 1 1 160px; }
   `]
 })

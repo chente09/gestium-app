@@ -31,6 +31,25 @@ export function separarCorreos(texto: string | undefined | null): string[] {
   return resultado;
 }
 
+export interface ResultadoAgregarCorreos {
+  lista: string[]; // la lista nueva, sin duplicados
+  agregados: string[];
+  repetidos: string[]; // los que ya estaban: no se agregan, se avisa
+}
+
+// Suma lo escrito o pegado a los destinatarios actuales. Lo que ya estaba NO
+// se quita ni se duplica: se devuelve en `repetidos` para avisar a quien
+// escribe (antes el selector lo interpretaba como "deseleccionar" y lo borraba).
+export function agregarCorreos(actuales: string[], texto: string | undefined | null): ResultadoAgregarCorreos {
+  const yaEstan = new Set(actuales);
+  const agregados: string[] = [];
+  const repetidos: string[] = [];
+  for (const correo of separarCorreos(texto)) {
+    (yaEstan.has(correo) ? repetidos : agregados).push(correo);
+  }
+  return { lista: [...actuales, ...agregados], agregados, repetidos };
+}
+
 // Empresa = RUC de 13 dígitos cuyo tercer dígito es 9 (sociedad privada) o 6
 // (entidad pública). Una persona natural, aunque tenga RUC (tercer dígito
 // 0-5) o cédula (10 dígitos), no es empresa: ahí el aviso va a su nombre.

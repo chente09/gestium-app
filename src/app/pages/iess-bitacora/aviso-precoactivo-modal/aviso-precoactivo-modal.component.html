@@ -61,15 +61,32 @@
 
         <div class="bloque">
             <div class="etiqueta">Destinatarios</div>
-            <nz-select
-                nzMode="tags"
-                class="select-correos"
-                nzPlaceHolder="Escribe un correo y presiona Enter"
-                [nzTokenSeparators]="separadores"
-                [nzDisabled]="enviando"
-                [ngModel]="destinatarios"
-                (ngModelChange)="cambiarDestinatarios($event)">
-            </nz-select>
+            <div class="campo-correos" [class.deshabilitado]="enviando" (click)="entradaCorreo.focus()">
+                <nz-tag
+                    *ngFor="let c of destinatarios"
+                    nzMode="closeable"
+                    class="chip-correo"
+                    [class.chip-invalido]="!esCorreoValido(c)"
+                    [class.chip-resaltado]="correoResaltado === c"
+                    (nzOnClose)="$event.preventDefault(); quitarCorreo(c)">{{ c }}</nz-tag>
+                <input
+                    #entradaCorreo
+                    class="entrada-correo"
+                    type="text"
+                    inputmode="email"
+                    autocomplete="off"
+                    placeholder="Escribe o pega un correo y presiona Enter"
+                    [disabled]="enviando"
+                    [(ngModel)]="textoCorreo"
+                    (keydown)="teclaCorreo($event)"
+                    (blur)="confirmarCorreo()" />
+            </div>
+            <div class="aviso-correo" *ngIf="avisoCorreo">
+                <nz-icon nzType="info-circle"></nz-icon> {{ avisoCorreo }}
+            </div>
+            <div class="ayuda contador-correos">
+                {{ destinatarios.length }} de {{ maxDestinatarios }} destinatarios · Enter, coma o espacio para agregar
+            </div>
             <div class="error-texto" *ngIf="invalidos.length > 0">
                 No parecen correos válidos: {{ invalidos.join(', ') }}. Corrígelos o quítalos.
             </div>

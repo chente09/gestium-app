@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
+import { Component, EventEmitter, Input, OnChanges, OnDestroy, Output, SimpleChanges } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
@@ -8,7 +8,6 @@ import { NzAlertModule } from 'ng-zorro-antd/alert';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
-import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
 import { NzTagModule } from 'ng-zorro-antd/tag';
 import { NzCollapseModule } from 'ng-zorro-antd/collapse';
@@ -34,6 +33,7 @@ import {
 } from '../../../services/correosIess/aviso-precoactivo.template';
 import {
   MAX_DESTINATARIOS,
+  agregarCorreos,
   esCorreoValido,
   esEmpresa,
   separarCorreos,
@@ -64,7 +64,6 @@ interface AvisoAgregar {
     NzButtonModule,
     NzIconModule,
     NzInputModule,
-    NzSelectModule,
     NzTableModule,
     NzTagModule,
     NzCollapseModule
@@ -72,7 +71,7 @@ interface AvisoAgregar {
   templateUrl: './aviso-precoactivo-modal.component.html',
   styleUrl: './aviso-precoactivo-modal.component.css'
 })
-export class AvisoPrecoactivoModalComponent implements OnChanges {
+export class AvisoPrecoactivoModalComponent implements OnChanges, OnDestroy {
   @Input() visible = false;
   @Output() visibleChange = new EventEmitter<boolean>();
   // Para completar el representante legal: la ficha es quien lo guarda.
@@ -82,12 +81,18 @@ export class AvisoPrecoactivoModalComponent implements OnChanges {
   @Input() gestiones: GestionCoactivado[] = [];
 
   readonly maxDestinatarios = MAX_DESTINATARIOS;
-  readonly separadores = [',', ';', ' '];
   readonly asunto = ASUNTO_AVISO;
   readonly formatoCapitalAviso = formatoCapitalAviso;
   readonly estadoVisual = estadoVisual;
 
   destinatarios: string[] = [];
+  // Campo de destinatarios: lo que se está escribiendo, el aviso de "ya está
+  // en la lista" y el correo que se resalta un momento para mostrar cuál es.
+  textoCorreo = '';
+  avisoCorreo: string | null = null;
+  correoResaltado: string | null = null;
+  private resaltadoTimer?: ReturnType<typeof setTimeout>;
+  readonly esCorreoValido = esCorreoValido;
   invalidos: string[] = [];
   titulosOrdenados: TituloCredito[] = []; // para revisar: lo agregado y los vigentes primero
   seleccion = new Set<string>();
@@ -157,9 +162,46 @@ export class AvisoPrecoactivoModalComponent implements OnChanges {
     this.recalcular();
   }
 
-  cambiarDestinatarios(valores: string[]): void {
-    this.destinatarios = separarCorreos((valores ?? []).join(' '));
+  // Suma lo escrito a la lista. Un correo repetido NO se quita ni se duplica:
+  // se avisa y se resalta el que ya estaba.
+  confirmarCorreo(): void {
+    const texto = this.textoCorreo;
+    if (!texto.trim()) return;
+    const r = agregarCorreos(this.destinatarios, texto);
+    this.destinatarios = r.lista;
+    this.textoCorreo = '';
+
+    if (r.repetidos.length > 0) {
+      this.avisoCorreo = r.repetidos.length === 1
+        ? `${r.repetidos[0]} ya está en la lista.`
+        : `Ya estaban en la lista: ${r.repetidos.join(', ')}.`;
+      this.resaltar(r.repetidos[0]);
+    } else {
+      this.avisoCorreo = null;
+    }
     this.recalcular();
+  }
+
+  teclaCorreo(evento: KeyboardEvent): void {
+    if (!['Enter', ',', ';', ' '].includes(evento.key)) return;
+    evento.preventDefault();
+    this.confirmarCorreo();
+  }
+
+  quitarCorreo(correo: string): void {
+    this.destinatarios = this.destinatarios.filter(c => c !== correo);
+    this.avisoCorreo = null;
+    this.recalcular();
+  }
+
+  private resaltar(correo: string): void {
+    clearTimeout(this.resaltadoTimer);
+    this.correoResaltado = correo;
+    this.resaltadoTimer = setTimeout(() => (this.correoResaltado = null), 2500);
+  }
+
+  ngOnDestroy(): void {
+    clearTimeout(this.resaltadoTimer);
   }
 
   alternar(numero: string, marcado: boolean): void {

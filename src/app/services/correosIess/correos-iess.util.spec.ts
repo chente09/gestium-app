@@ -1,4 +1,5 @@
 import {
+  agregarCorreos,
   esCorreoValido,
   esEmpresa,
   separarCorreos,
@@ -42,6 +43,34 @@ describe('separarNumerosTitulo', () => {
   it('texto vacío o nulo no da nada', () => {
     expect(separarNumerosTitulo('').numeros.length).toBe(0);
     expect(separarNumerosTitulo(null).numeros.length).toBe(0);
+  });
+});
+
+describe('agregarCorreos', () => {
+  it('agrega los nuevos al final y no toca los que ya estaban', () => {
+    const r = agregarCorreos(['a@x.com'], 'b@y.com');
+    expect(r.lista.join('|')).toBe('a@x.com|b@y.com');
+    expect(r.agregados.join('|')).toBe('b@y.com');
+    expect(r.repetidos.length).toBe(0);
+  });
+
+  it('un correo repetido no se quita ni se duplica: se avisa (aunque cambien mayúsculas)', () => {
+    const r = agregarCorreos(['a@x.com', 'b@y.com'], 'A@X.com');
+    expect(r.lista.join('|')).toBe('a@x.com|b@y.com');
+    expect(r.repetidos.join('|')).toBe('a@x.com');
+    expect(r.agregados.length).toBe(0);
+  });
+
+  it('al pegar varios, agrega los nuevos y avisa de los repetidos', () => {
+    const r = agregarCorreos(['a@x.com'], 'a@x.com, b@y.com; c@z.com');
+    expect(r.lista.join('|')).toBe('a@x.com|b@y.com|c@z.com');
+    expect(r.repetidos.join('|')).toBe('a@x.com');
+  });
+
+  it('texto vacío no cambia nada', () => {
+    const r = agregarCorreos(['a@x.com'], '  ');
+    expect(r.lista.join('|')).toBe('a@x.com');
+    expect(r.agregados.length + r.repetidos.length).toBe(0);
   });
 });
 

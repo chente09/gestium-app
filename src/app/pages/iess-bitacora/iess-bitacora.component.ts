@@ -53,10 +53,15 @@ import { AvisoPrecoactivoModalComponent } from './aviso-precoactivo-modal/aviso-
 import { IessNavComponent } from '../../components/iess-nav/iess-nav.component';
 import { IessNavegacionService } from '../../services/iessNavegacion/iess-navegacion.service';
 import {
+  OpcionResponsable,
   PendienteCaso,
+  VER_TODOS,
+  VER_YO,
   agruparPendientesPorCoactivado,
   esVencidaODeHoy,
+  filtrarPorResponsable,
   msHastaMedianoche,
+  opcionesResponsables,
   siguientePendienteTras,
   soloVencidasYDeHoy
 } from '../../services/gestionesCoactivado/pendientes-iess.util';
@@ -194,6 +199,14 @@ export class IessBitacoraComponent implements OnInit, OnDestroy {
   private cargaModo = 0;
   private lecturasCartera = new Map<string, Promise<Coactivado[]>>();
   pendientes: PendienteCaso[] = [];
+  // Solo admin: ve los pendientes de todo el equipo (para no perder los de
+  // quien ya no está) y elige entre los suyos, los de todos o los de una persona.
+  readonly VER_YO = VER_YO;
+  readonly VER_TODOS = VER_TODOS;
+  verPendientesDe: string = VER_YO;
+  opcionesPendientes: OpcionResponsable[] = [];
+  casosTodos = 0; // coactivados con algo atrasado o de hoy, de cualquiera
+  casosMios = 0;
   private actividadesAbiertas: AreaActivity[] = []; // todas las abiertas a mi nombre
   private actividadesPendientes: AreaActivity[] = []; // de esas, las atrasadas y de hoy
   private pendientesSub?: Subscription;
@@ -453,7 +466,8 @@ export class IessBitacoraComponent implements OnInit, OnDestroy {
   // Solo lo atrasado y lo de hoy: lo de mañana aparece mañana.
   private iniciarPendientes(): void {
     if (!this.uid) return;
-    this.pendientesSub = this.gestionesService.getMisPendientes(this.uid).subscribe({
+    const origen = this.esAdmin ? this.gestionesService.getPendientesDelArea() : this.gestionesService.getMisPendientes(this.uid);
+    this.pendientesSub = origen.subscribe({
       next: actividades => {
         this.actividadesAbiertas = actividades;
         this.recalcularPendientes();
@@ -464,7 +478,13 @@ export class IessBitacoraComponent implements OnInit, OnDestroy {
   }
 
   private recalcularPendientes(): void {
-    this.actividadesPendientes = soloVencidasYDeHoy(this.actividadesAbiertas);
+    const deHoy = soloVencidasYDeHoy(this.actividadesAbiertas);
+    if (this.esAdmin) {
+      this.opcionesPendientes = opcionesResponsables(deHoy, this.uid);
+      this.casosTodos = new Set(deHoy.filter(a => a.coactivadoId).map(a => a.coactivadoId)).size;
+      this.casosMios = new Set(filtrarPorResponsable(deHoy, VER_YO, this.uid).filter(a => a.coactivadoId).map(a => a.coactivadoId)).size;
+    }
+    this.actividadesPendientes = this.esAdmin ? filtrarPorResponsable(deHoy, this.verPendientesDe, this.uid) : deHoy;
     this.pendientes = agruparPendientesPorCoactivado(this.actividadesPendientes);
     this.desplazarAlCasoActivo();
   }
@@ -842,6 +862,15 @@ export class IessBitacoraComponent implements OnInit, OnDestroy {
     this.modoNavegacion = modo;
     void this.cargarListaModo();
     if (this.listaAbierta) this.desplazarAlCasoActivo();
+  }
+
+  cambiarVerPendientes(ver: string): void {
+    this.verPendientesDe = ver;
+    this.recalcularPendientes();
+  }
+
+  get verPendientesDeOtros(): boolean {
+    return this.esAdmin && this.verPendientesDe !== VER_YO;
   }
 
   abrirPendiente(pendiente: PendienteCaso): void {

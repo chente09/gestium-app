@@ -625,3 +625,13 @@ nz-card {
     overflow: hidden;
     line-height: 1.3;
 }
+
+.selector-pendientes {
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+.tag-otros {
+  margin-left: 4px;
+  margin-right: 0;
+}

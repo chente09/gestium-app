@@ -247,6 +247,12 @@ export class GestionesCoactivadoService {
     return this.areaActivitiesService.getPendientesDeResponsable(AREA_IESS, uid);
   }
 
+  // Recordatorios abiertos de todo el equipo IESS (solo admin: las reglas
+  // dejan leer toda el área a admin/coordinador).
+  getPendientesDelArea(): Observable<AreaActivity[]> {
+    return this.areaActivitiesService.getPendientesDeArea(AREA_IESS);
+  }
+
   // Cambia solo la fecha del recordatorio (a mediodía, como al crearlo para
   // que una diferencia de zona horaria no lo mueva de día). El estado, la
   // descripción y el responsable no se tocan. Las reglas de Firestore dejan a

@@ -100,7 +100,7 @@
                     <label nz-radio-button nzValue="cartera">Cartera</label>
                     <label nz-radio-button nzValue="sin-gestion">Sin gestión<ng-container *ngIf="cantidadSinGestion !== null"> ({{ cantidadSinGestion }})</ng-container></label>
                     <label nz-radio-button nzValue="convenios">Convenios<ng-container *ngIf="cantidadConvenios !== null"> ({{ cantidadConvenios }})</ng-container></label>
-                    <label nz-radio-button nzValue="pendientes">Mis pendientes ({{ pendientes.length }})</label>
+                    <label nz-radio-button nzValue="pendientes">{{ verPendientesDeOtros ? 'Pendientes' : 'Mis pendientes' }} ({{ pendientes.length }})<nz-tag *ngIf="esAdmin && verPendientesDe === VER_YO && casosTodos > casosMios" nzColor="orange" class="tag-otros" nz-tooltip nzTooltipTitle="Atrasados o de hoy de otros integrantes del equipo">+{{ casosTodos - casosMios }}</nz-tag></label>
                 </nz-radio-group>
 
                 <ng-container *ngIf="vistaNavegacion === 'cartera'; else vistaOtra">
@@ -225,7 +225,7 @@
                 <ng-template #vistaPendientes>
                     <div class="casos-cabecera">
                         <div class="casos-titulo">
-                            <strong>Mis pendientes</strong>
+                            <strong>{{ verPendientesDeOtros ? 'Pendientes del equipo' : 'Mis pendientes' }}</strong>
                             <span class="casos-posicion" *ngIf="indicePendienteActual >= 0">
                                 {{ indicePendienteActual + 1 }} de {{ pendientes.length }} · atrasados y de hoy
                             </span>
@@ -264,8 +264,20 @@
                         </div>
                     </div>
 
+                    <nz-select
+                        *ngIf="esAdmin"
+                        class="selector-pendientes"
+                        nzSize="small"
+                        [ngModel]="verPendientesDe"
+                        (ngModelChange)="cambiarVerPendientes($event)"
+                        aria-label="De quién ver los pendientes">
+                        <nz-option [nzValue]="VER_YO" [nzLabel]="'Yo (' + casosMios + ')'"></nz-option>
+                        <nz-option [nzValue]="VER_TODOS" [nzLabel]="'Todos (' + casosTodos + ')'"></nz-option>
+                        <nz-option *ngFor="let o of opcionesPendientes" [nzValue]="o.uid" [nzLabel]="o.nombre + ' (' + o.casos + ')'"></nz-option>
+                    </nz-select>
+
                     <ng-container *ngIf="listaAbierta">
-                        <nz-empty *ngIf="pendientes.length === 0" nzNotFoundContent="No tienes pendientes para hoy ni atrasados."></nz-empty>
+                        <nz-empty *ngIf="pendientes.length === 0" [nzNotFoundContent]="verPendientesDeOtros ? 'Sin pendientes atrasados ni de hoy en esta vista.' : 'No tienes pendientes para hoy ni atrasados.'"></nz-empty>
 
                         <div class="lista-casos" *ngIf="pendientes.length > 0">
                             <button
@@ -278,6 +290,7 @@
                                 <span class="caso-meta">
                                     <nz-tag [nzColor]="esPendienteVencido(p) ? 'red' : 'blue'">{{ p.fechaLimite | date: 'dd/MM' }}</nz-tag>
                                     <nz-tag *ngIf="p.cantidad > 1">{{ p.cantidad }} recordatorios</nz-tag>
+                                    <nz-tag *ngIf="verPendientesDe === VER_TODOS && p.responsableNombre" nzColor="purple">{{ p.responsableNombre }}</nz-tag>
                                 </span>
                                 <span class="caso-cedula caso-desc" *ngIf="p.descripcion">{{ p.descripcion }}</span>
                             </button>

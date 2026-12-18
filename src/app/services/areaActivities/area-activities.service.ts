@@ -397,6 +397,18 @@ export class AreaActivitiesService {
     );
   }
 
+  // Igual que el anterior pero para TODA el área, sin filtrar por persona: lo usa el admin para
+  // no perder de vista los recordatorios de quien ya no está en el equipo (las
+  // reglas dejan al admin leer toda el área).
+  getPendientesDeArea(area: string): Observable<AreaActivity[]> {
+    const ref = collection(this.firestore, this.collectionName);
+    const q = query(ref, where('area', '==', area), where('estado', 'in', ['pendiente', 'en_progreso', 'pospuesta']));
+
+    return (collectionData(q, { idField: 'id' }) as Observable<AreaActivity[]>).pipe(
+      map(lista => lista.map(a => ({ ...a, fechaLimite: a.fechaLimite?.toDate ? a.fechaLimite.toDate() : a.fechaLimite })))
+    );
+  }
+
   // Borra TODAS las actividades ligadas a un coactivado (abiertas y ya
   // completadas). Solo tiene sentido al eliminar el coactivado — las reglas
   // de Firestore ya limitan el delete a su creador o admin/coordinador.

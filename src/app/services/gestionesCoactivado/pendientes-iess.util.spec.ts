@@ -1,7 +1,11 @@
 import {
+  VER_TODOS,
+  VER_YO,
   agruparPendientesPorCoactivado,
   esVencidaODeHoy,
+  filtrarPorResponsable,
   msHastaMedianoche,
+  opcionesResponsables,
   siguientePendienteTras,
   soloVencidasYDeHoy
 } from './pendientes-iess.util';
@@ -126,5 +130,36 @@ describe('agruparPendientesPorCoactivado', () => {
 
   it('sin actividades devuelve una lista vacía', () => {
     expect(agruparPendientesPorCoactivado([]).length).toBe(0);
+  });
+});
+
+describe('pendientes de todo el equipo (admin)', () => {
+  const lista = [
+    act('a', '1', 10, { responsable: 'yo', responsableNombre: 'Vicente' }),
+    act('b', '2', 11, { responsable: 'u2', responsableNombre: 'Mayra' }),
+    act('c', '3', 12, { responsable: 'u2', responsableNombre: 'Mayra' }),
+    act('d', '3', 13, { responsable: 'u2', responsableNombre: 'Mayra' }),
+    act('e', '4', 14, { responsable: 'ido', responsableNombre: 'Marcelo' }),
+    act('f', undefined, 14, { responsable: 'ido', responsableNombre: 'Marcelo' })
+  ];
+
+  it('yo = lo mío, todos = todo, persona = lo suyo', () => {
+    expect(filtrarPorResponsable(lista, VER_YO, 'yo').map(x => x.id).join(',')).toBe('a');
+    expect(filtrarPorResponsable(lista, VER_TODOS, 'yo').length).toBe(6);
+    expect(filtrarPorResponsable(lista, 'u2', 'yo').map(x => x.id).join(',')).toBe('b,c,d');
+  });
+
+  it('sin uid propio, yo no muestra nada', () => {
+    expect(filtrarPorResponsable(lista, VER_YO, null).length).toBe(0);
+  });
+
+  it('las opciones son las otras personas, con sus casos (no recordatorios) y sin lo que no es de un coactivado', () => {
+    const o = opcionesResponsables(lista, 'yo');
+    expect(o.map(x => x.nombre + ':' + x.casos).join(',')).toBe('Mayra:2,Marcelo:1');
+  });
+
+  it('cada caso agrupado recuerda a su responsable', () => {
+    const r = agruparPendientesPorCoactivado(lista);
+    expect(r.find(p => p.coactivadoId === '2')?.responsableNombre).toBe('Mayra');
   });
 });

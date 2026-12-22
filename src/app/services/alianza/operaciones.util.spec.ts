@@ -1,5 +1,8 @@
 import {
   Celda,
+  armarProceso,
+  errorNumeroProceso,
+  limpiarNumeroProceso,
   ExistenteResumen,
   aFechaIso,
   anosMora,
@@ -202,5 +205,42 @@ describe('operaciones.util (Alianza del Valle)', () => {
       expect(r.totalAtrasado).toBe(30.3);
       expect(r.porEstado['CASTIGADA']).toBe(2);
     });
+  });
+});
+
+describe('proceso judicial', () => {
+  const quien = { uid: 'u1', nombre: 'Vicente' };
+
+  it('limpia espacios y pasa a mayúsculas', () => {
+    expect(limpiarNumeroProceso(' 17230-2023 -01234g ')).toBe('17230-2023-01234G');
+    expect(limpiarNumeroProceso(null)).toBe('');
+  });
+
+  it('acepta los formatos habituales', () => {
+    expect(errorNumeroProceso('17230-2023-01234')).toBeNull();
+    expect(errorNumeroProceso('17230202301234')).toBeNull();
+    expect(errorNumeroProceso('17230-2023-01234G')).toBeNull();
+  });
+
+  it('rechaza vacío, muy corto o con caracteres raros', () => {
+    expect(errorNumeroProceso('')).toBeTruthy();
+    expect(errorNumeroProceso('   ')).toBeTruthy();
+    expect(errorNumeroProceso('123')).toBeTruthy();
+    expect(errorNumeroProceso('17230/2023/01234')).toBeTruthy();
+    expect(errorNumeroProceso('1'.repeat(30))).toBeTruthy();
+  });
+
+  it('armarProceso sella quién y cuándo, y guarda la observación recortada', () => {
+    const ahora = new Date(2026, 11, 22, 10);
+    const p = armarProceso('17230 2023 01234', '  Citación pendiente  ', quien, ahora);
+    expect(p.numero).toBe('172302023' + '01234');
+    expect(p.observacion).toBe('Citación pendiente');
+    expect(p.actualizadoPor).toEqual(quien);
+    expect(p.fecha).toBe(ahora);
+  });
+
+  it('sin observación no guarda el campo; una larga se recorta', () => {
+    expect('observacion' in armarProceso('17230202301234', '  ', quien)).toBeFalse();
+    expect(armarProceso('17230202301234', 'x'.repeat(500), quien).observacion!.length).toBe(300);
   });
 });

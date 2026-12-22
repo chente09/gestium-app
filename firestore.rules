@@ -168,6 +168,12 @@ service cloud.firestore {
       // el área puede tocar solo ese campo.
       allow update: if esDelAreaAlianza() &&
                        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ultimaGestion']);
+      // Número de proceso judicial (y su observación): lo registra o corrige
+      // el área; queda quién lo guardó. Quitarlo (borrar el campo) también.
+      allow update: if esDelAreaAlianza() &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['procesoJudicial']) &&
+                       (!('procesoJudicial' in request.resource.data) ||
+                        request.resource.data.procesoJudicial.actualizadoPor.uid == request.auth.uid);
       allow delete: if isAdmin();
     }
 

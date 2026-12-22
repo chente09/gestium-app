@@ -11,8 +11,11 @@ import {
   ExistenteResumen,
   OperacionGuardada,
   PlanCarga,
+  ProcesoJudicial,
   TelefonoContacto,
-  datosOperacion
+  armarProceso,
+  datosOperacion,
+  errorNumeroProceso
 } from './operaciones.util';
 
 export const COLECCION_OPERACIONES = 'alianza_operaciones';
@@ -72,8 +75,24 @@ export class AlianzaService {
     return {
       ...o,
       fechaArchivo: aFecha(o.fechaArchivo),
-      ultimaGestion: o.ultimaGestion ? { ...o.ultimaGestion, fecha: aFecha(o.ultimaGestion.fecha) } : null
+      ultimaGestion: o.ultimaGestion ? { ...o.ultimaGestion, fecha: aFecha(o.ultimaGestion.fecha) } : null,
+      procesoJudicial: o.procesoJudicial ? { ...o.procesoJudicial, fecha: aFecha(o.procesoJudicial.fecha) } : null
     };
+  }
+
+  // Proceso judicial de la operación (el número que se consulta en la Función
+  // Judicial). Cualquiera del área puede registrarlo o corregirlo; queda quién
+  // y cuándo. La carga del corte no toca este campo.
+  async guardarProceso(operacion: string, numero: string, observacion?: string): Promise<ProcesoJudicial> {
+    const error = errorNumeroProceso(numero);
+    if (error) throw new Error(error);
+    const proceso = armarProceso(numero, observacion, this.quien());
+    await updateDoc(doc(this.firestore, `${COLECCION_OPERACIONES}/${operacion}`), { procesoJudicial: proceso });
+    return proceso;
+  }
+
+  async quitarProceso(operacion: string): Promise<void> {
+    await updateDoc(doc(this.firestore, `${COLECCION_OPERACIONES}/${operacion}`), { procesoJudicial: deleteField() });
   }
 
   existentesDe(ops: OperacionGuardada[]): ExistenteResumen[] {

@@ -16,6 +16,7 @@ import { NzDescriptionsModule } from 'ng-zorro-antd/descriptions';
 import { NzCollapseModule } from 'ng-zorro-antd/collapse';
 import { NzAlertModule } from 'ng-zorro-antd/alert';
 import { NzToolTipModule } from 'ng-zorro-antd/tooltip';
+import { NzPopconfirmModule } from 'ng-zorro-antd/popconfirm';
 import { NzBreadCrumbModule } from 'ng-zorro-antd/breadcrumb';
 import { NzMessageService } from 'ng-zorro-antd/message';
 
@@ -24,10 +25,13 @@ import { GestionesAlianzaService } from '../../services/alianza/gestiones-alianz
 import { RegistersService } from '../../services/registers/registers.service';
 import { AreaActivity } from '../../services/areaActivities/area-activities.service';
 import {
+  MAX_OBSERVACION_PROCESO,
   OperacionGuardada,
+  ProcesoJudicial,
   ResumenCartera,
   anosMora,
   coincideBusqueda,
+  errorNumeroProceso,
   fechaCorta,
   moneda,
   resumirCartera
@@ -69,6 +73,7 @@ interface Caso {
     NzCollapseModule,
     NzAlertModule,
     NzToolTipModule,
+    NzPopconfirmModule,
     NzBreadCrumbModule,
     AlianzaTelefonosComponent,
     AlianzaGestionComponent
@@ -100,6 +105,15 @@ export class AlianzaCobranzaComponent implements OnInit, OnDestroy {
   resumenDia: ResumenDia = resumirDia([]);
 
   seleccionada: OperacionGuardada | null = null;
+
+  // Proceso judicial: editor de la ficha (número que se consulta en la Función
+  // Judicial + una observación corta, p. ej. la etapa).
+  editandoProceso = false;
+  procesoNumero = '';
+  procesoObservacion = '';
+  errorProceso: string | null = null;
+  guardandoProceso = false;
+  readonly maxObservacionProceso = MAX_OBSERVACION_PROCESO;
   private subs: Subscription[] = [];
 
   constructor(
@@ -221,6 +235,7 @@ export class AlianzaCobranzaComponent implements OnInit, OnDestroy {
 
   seleccionar(op: OperacionGuardada): void {
     this.seleccionada = op;
+    this.editandoProceso = false;
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -231,6 +246,73 @@ export class AlianzaCobranzaComponent implements OnInit, OnDestroy {
 
   cerrarFicha(): void {
     this.seleccionada = null;
+    this.editandoProceso = false;
+  }
+
+  // ----- Proceso judicial
+  abrirProceso(): void {
+    const p = this.seleccionada?.procesoJudicial;
+    this.procesoNumero = p?.numero ?? '';
+    this.procesoObservacion = p?.observacion ?? '';
+    this.errorProceso = null;
+    this.editandoProceso = true;
+  }
+
+  cancelarProceso(): void {
+    this.editandoProceso = false;
+  }
+
+  async guardarProceso(): Promise<void> {
+    const op = this.seleccionada;
+    if (!op || this.guardandoProceso) return;
+    this.errorProceso = errorNumeroProceso(this.procesoNumero);
+    if (this.errorProceso) return;
+
+    this.guardandoProceso = true;
+    try {
+      const proceso = await this.alianzaService.guardarProceso(op.operacion, this.procesoNumero, this.procesoObservacion);
+      this.aplicarProceso(op.operacion, proceso);
+      this.editandoProceso = false;
+      this.message.success('Proceso judicial guardado.');
+    } catch (error) {
+      console.error('Error guardando el proceso judicial:', error);
+      this.message.error('No se pudo guardar el proceso judicial.');
+    } finally {
+      this.guardandoProceso = false;
+    }
+  }
+
+  async quitarProceso(): Promise<void> {
+    const op = this.seleccionada;
+    if (!op || this.guardandoProceso) return;
+    this.guardandoProceso = true;
+    try {
+      await this.alianzaService.quitarProceso(op.operacion);
+      this.aplicarProceso(op.operacion, null);
+      this.editandoProceso = false;
+      this.message.success('Proceso judicial quitado.');
+    } catch (error) {
+      console.error('Error quitando el proceso judicial:', error);
+      this.message.error('No se pudo quitar el proceso judicial.');
+    } finally {
+      this.guardandoProceso = false;
+    }
+  }
+
+  async copiarProceso(numero: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(numero);
+      this.message.success('Número de proceso copiado.');
+    } catch {
+      this.message.warning('No se pudo copiar; selecciónalo y cópialo a mano.');
+    }
+  }
+
+  // Refleja el cambio en la cartera cargada sin releerla.
+  private aplicarProceso(operacion: string, proceso: ProcesoJudicial | null): void {
+    this.operaciones = this.operaciones.map(o => (o.operacion === operacion ? { ...o, procesoJudicial: proceso } : o));
+    if (this.seleccionada?.operacion === operacion) this.seleccionada = { ...this.seleccionada, procesoJudicial: proceso };
+    this.filtrar();
   }
 
   // Tras registrar, corregir o borrar una gestión: relee solo esa operación

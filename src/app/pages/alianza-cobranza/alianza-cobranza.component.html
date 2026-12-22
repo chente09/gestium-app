@@ -92,6 +92,7 @@
                             </ng-container>
                             <ng-template #metaCartera>
                                 <span>{{ moneda(c.op.totalAtrasado) }}</span>
+                                <nz-tag *ngIf="c.op.procesoJudicial" class="tag-mini" nzColor="geekblue" nz-tooltip nzTooltipTitle="Tiene proceso judicial registrado">Proceso</nz-tag>
                                 <nz-tag *ngIf="c.op.ultimaGestion as u" class="tag-mini" [nzColor]="colorResultado(u.resultado)">{{ textoResultado(u.resultado) }}</nz-tag>
                             </ng-template>
                         </span>
@@ -138,6 +139,60 @@
                             <h2 class="ficha-nombre">{{ o.nombre }}</h2>
                             <span class="ficha-sub">Cédula {{ o.identificacion }} · Operación {{ o.operacion }}</span>
                             <div class="ficha-sub" *ngIf="o.codeudor?.nombre">Codeudor: {{ o.codeudor?.nombre }} · {{ o.codeudor?.identificacion }}</div>
+
+                            <!-- Proceso judicial: el número que se consulta en la Función Judicial -->
+                            <div class="proceso-linea" *ngIf="!editandoProceso">
+                                <ng-container *ngIf="o.procesoJudicial as p; else sinProceso">
+                                    <nz-tag nzColor="geekblue" class="tag-proceso" nz-tooltip [nzTooltipTitle]="p.observacion || null">
+                                        <nz-icon nzType="audit"></nz-icon> Proceso judicial <b>{{ p.numero }}</b>
+                                    </nz-tag>
+                                    <button nz-button nzType="text" nzSize="small" nz-tooltip nzTooltipTitle="Copiar número" aria-label="Copiar número de proceso" (click)="copiarProceso(p.numero)">
+                                        <nz-icon nzType="copy"></nz-icon>
+                                    </button>
+                                    <button nz-button nzType="text" nzSize="small" nz-tooltip nzTooltipTitle="Editar proceso" aria-label="Editar proceso judicial" (click)="abrirProceso()">
+                                        <nz-icon nzType="edit"></nz-icon>
+                                    </button>
+                                </ng-container>
+                                <ng-template #sinProceso>
+                                    <button nz-button nzType="link" nzSize="small" class="btn-proceso" (click)="abrirProceso()">
+                                        <nz-icon nzType="plus"></nz-icon> Registrar proceso judicial
+                                    </button>
+                                </ng-template>
+                            </div>
+
+                            <div class="proceso-editor" *ngIf="editandoProceso">
+                                <label class="proceso-etiqueta" for="proceso-numero">Número de proceso judicial</label>
+                                <input
+                                    id="proceso-numero"
+                                    nz-input
+                                    nzSize="small"
+                                    maxlength="25"
+                                    placeholder="Ej. 17230-2023-01234"
+                                    [(ngModel)]="procesoNumero"
+                                    (ngModelChange)="errorProceso = null"
+                                    (keydown.enter)="guardarProceso()" />
+                                <div class="error-texto" *ngIf="errorProceso">{{ errorProceso }}</div>
+                                <textarea
+                                    nz-input
+                                    rows="2"
+                                    [maxlength]="maxObservacionProceso"
+                                    placeholder="Observación (opcional): etapa, citación, audiencia…"
+                                    [(ngModel)]="procesoObservacion"></textarea>
+                                <div class="proceso-acciones">
+                                    <button nz-button nzType="primary" nzSize="small" class="brand-btn" [nzLoading]="guardandoProceso" (click)="guardarProceso()">Guardar</button>
+                                    <button nz-button nzSize="small" [disabled]="guardandoProceso" (click)="cancelarProceso()">Cancelar</button>
+                                    <button
+                                        *ngIf="o.procesoJudicial"
+                                        nz-button
+                                        nzDanger
+                                        nzType="text"
+                                        nzSize="small"
+                                        nz-popconfirm
+                                        nzPopconfirmTitle="¿Quitar el proceso judicial de esta operación?"
+                                        nzPopconfirmPlacement="bottom"
+                                        (nzOnConfirm)="quitarProceso()">Quitar</button>
+                                </div>
+                            </div>
                         </div>
                         <div class="ficha-lado">
                             <nz-tag [nzColor]="colorEstado(o.estadoCredito)">{{ o.estadoCredito }}</nz-tag>
@@ -176,6 +231,17 @@
                     <nz-collapse class="datos-credito" nzGhost>
                         <nz-collapse-panel nzHeader="Datos del crédito y contacto">
                             <nz-descriptions nzBordered nzSize="small" [nzColumn]="{ xxl: 2, xl: 2, lg: 2, md: 1, sm: 1, xs: 1 }">
+                                <nz-descriptions-item nzTitle="Proceso judicial" [nzSpan]="2">
+                                    <ng-container *ngIf="o.procesoJudicial as p; else sinProcesoDetalle">
+                                        <b>{{ p.numero }}</b>
+                                        <div class="obs-proceso" *ngIf="p.observacion">{{ p.observacion }}</div>
+                                        <div class="tenue">Registrado por {{ p.actualizadoPor.nombre }} · {{ p.fecha | date: 'dd/MM/yyyy' }}</div>
+                                    </ng-container>
+                                    <ng-template #sinProcesoDetalle>
+                                        <span class="tenue">Sin proceso registrado. </span>
+                                        <a (click)="abrirProceso()">Registrar</a>
+                                    </ng-template>
+                                </nz-descriptions-item>
                                 <nz-descriptions-item nzTitle="Correo del titular">
                                     <a *ngIf="o.emailTitular" [href]="'mailto:' + o.emailTitular">{{ o.emailTitular }}</a>
                                     <span *ngIf="!o.emailTitular">—</span>

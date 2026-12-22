@@ -67,6 +67,48 @@ export interface OperacionGuardada extends OperacionAlianza {
   motivoArchivo?: string;
   // Resumen de la gestión más reciente (lo escribe la bitácora).
   ultimaGestion?: UltimaGestion | null;
+  // Juicio en la Función Judicial (si lo hay): lo registra el equipo, la carga
+  // del corte no lo toca.
+  procesoJudicial?: ProcesoJudicial | null;
+}
+
+// Número del proceso judicial (para consultarlo en el sistema de la Función
+// Judicial) y una observación corta, por ejemplo la etapa en que está.
+export interface ProcesoJudicial {
+  numero: string;
+  observacion?: string;
+  actualizadoPor: { uid: string; nombre: string };
+  fecha: Date | any;
+}
+
+export const MAX_OBSERVACION_PROCESO = 300;
+
+// Sin espacios y en mayúsculas: se copia y pega en la consulta judicial.
+export function limpiarNumeroProceso(valor: string | null | undefined): string {
+  return (valor ?? '').replace(/\s+/g, '').toUpperCase();
+}
+
+// Los números de proceso varían (17230-2023-01234, 17230202301234, con letras
+// al final…), por eso no se exige un formato único: solo que sea razonable.
+// Devuelve el motivo si no sirve, o null si está bien.
+export function errorNumeroProceso(valor: string | null | undefined): string | null {
+  const n = limpiarNumeroProceso(valor);
+  if (!n) return 'Escribe el número de proceso.';
+  if (!/^[A-Z0-9-]+$/.test(n)) return 'Solo letras, números y guiones.';
+  if (n.length < 8 || n.length > 25) return 'El número de proceso tiene entre 8 y 25 caracteres.';
+  return null;
+}
+
+export function armarProceso(
+  numero: string,
+  observacion: string | null | undefined,
+  quien: { uid: string; nombre: string },
+  ahora: Date = new Date()
+): ProcesoJudicial {
+  const proceso: ProcesoJudicial = { numero: limpiarNumeroProceso(numero), actualizadoPor: quien, fecha: ahora };
+  const obs = (observacion ?? '').trim().slice(0, MAX_OBSERVACION_PROCESO);
+  if (obs) proceso.observacion = obs;
+  return proceso;
 }
 
 // ============================================

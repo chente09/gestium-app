@@ -326,3 +326,58 @@ nz-card {
 .datos-credito ::ng-deep .ant-collapse-content-box {
     padding: 4px 0 0 !important;
 }
+
+.proceso-linea {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin-top: 6px;
+}
+
+.tag-proceso {
+    margin: 0;
+    font-size: 13px;
+}
+
+.btn-proceso {
+    padding-left: 0;
+}
+
+.proceso-editor {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-width: 520px;
+    margin-top: 8px;
+    padding: 10px;
+    background: #fafafa;
+    border: 1px solid #f0f0f0;
+    border-radius: 6px;
+}
+
+.proceso-etiqueta {
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.proceso-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.obs-proceso {
+    margin: 2px 0;
+    white-space: pre-wrap;
+}
+
+.error-texto {
+    color: #cf1322;
+    font-size: 12px;
+}
+
+.brand-btn.ant-btn-primary:not([disabled]) {
+    background-color: #001529;
+    border-color: #001529;
+}

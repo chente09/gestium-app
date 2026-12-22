@@ -69,6 +69,19 @@ export class GestionesAlianzaService {
     );
   }
 
+  // Todas las gestiones de un período, en vivo (reporte). Una gestión = una
+  // lectura: la pantalla limita el largo del rango.
+  getGestionesPorRango(desde: string, hasta: string): Observable<GestionAlianza[]> {
+    const q = query(
+      collection(this.firestore, COLECCION_GESTIONES),
+      where('fechaDia', '>=', desde),
+      where('fechaDia', '<=', hasta)
+    );
+    return (collectionData(q, { idField: 'id' }) as Observable<any[]>).pipe(
+      map(lista => lista.map(g => ({ ...g, fecha: aFecha(g.fecha) }) as GestionAlianza))
+    );
+  }
+
   // Guarda la gestión, crea sus recordatorios, marca el teléfono usado y
   // deja el resumen en la operación. Lo único que no puede fallar es la
   // gestión: lo demás se avisa en `avisos` sin perderla.

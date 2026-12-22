@@ -9,6 +9,7 @@
         <h1 class="page-title"><nz-icon nzType="phone"></nz-icon> Cobranza · Alianza del Valle</h1>
         <div class="acciones-titulo">
             <button nz-button (click)="cargar()" [nzLoading]="cargando"><nz-icon nzType="reload"></nz-icon> Actualizar</button>
+            <a nz-button routerLink="/alianza/reportes"><nz-icon nzType="bar-chart"></nz-icon> Reportes</a>
             <a *ngIf="esAdmin" nz-button routerLink="/alianza/carga"><nz-icon nzType="cloud-upload"></nz-icon> Carga del corte</a>
         </div>
     </div>

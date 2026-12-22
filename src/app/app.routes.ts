@@ -37,6 +37,7 @@ import { IessComprobantesComponent } from './pages/iess-comprobantes/iess-compro
 import { alianzaGuard } from './guards/alianza/alianza.guard';
 import { AlianzaCobranzaComponent } from './pages/alianza-cobranza/alianza-cobranza.component';
 import { AlianzaCargaComponent } from './pages/alianza-carga/alianza-carga.component';
+import { AlianzaReportesComponent } from './pages/alianza-reportes/alianza-reportes.component';
 import { UnauthorizedComponent } from './pages/error/unauthorized/unauthorized.component';
 import { NotFoundComponent } from './pages/error/not-found/not-found.component';
 import { ConcursoAdminComponent } from './pages/concurso-admin/concurso-admin.component';
@@ -129,6 +130,7 @@ const tramitesIessRoutes: Routes = [
 // La carga del corte es solo admin (AdminGuard además del de área).
 const alianzaRoutes: Routes = [
   { path: 'alianza/cobranza', component: AlianzaCobranzaComponent },
+  { path: 'alianza/reportes', component: AlianzaReportesComponent },
 ].map(withAuthAnd([alianzaGuard]));
 
 const alianzaAdminRoutes: Routes = [

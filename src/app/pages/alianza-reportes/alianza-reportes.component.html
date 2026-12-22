@@ -1,0 +1,165 @@
+<div class="reportes-container">
+    <nz-breadcrumb>
+        <nz-breadcrumb-item>
+            <a routerLink="/welcome"><nz-icon nzType="home"></nz-icon></a>
+        </nz-breadcrumb-item>
+        <nz-breadcrumb-item>
+            <a routerLink="/area/alianza-del-valle">Alianza del Valle</a>
+        </nz-breadcrumb-item>
+        <nz-breadcrumb-item>
+            <a routerLink="/alianza/cobranza">Cobranza</a>
+        </nz-breadcrumb-item>
+        <nz-breadcrumb-item>Reporte de gestión</nz-breadcrumb-item>
+    </nz-breadcrumb>
+
+    <div class="page-header">
+        <h1 class="page-title"><nz-icon nzType="bar-chart"></nz-icon> Reporte de gestión</h1>
+
+        <div class="acciones-header">
+            <button nz-button (click)="cargar()" [nzLoading]="cargando">
+                <nz-icon nzType="reload"></nz-icon> Actualizar
+            </button>
+            <button nz-button [disabled]="!reporte || reporte.totales.gestiones === 0" [nzLoading]="exportando === 'pdf'" (click)="exportarPdf()">
+                <nz-icon nzType="file-pdf"></nz-icon> PDF
+            </button>
+            <button nz-button [disabled]="!reporte || reporte.totales.gestiones === 0" [nzLoading]="exportando === 'excel'" (click)="exportarExcel()">
+                <nz-icon nzType="file-excel"></nz-icon> Excel
+            </button>
+        </div>
+    </div>
+
+    <div class="barra-periodo">
+        <nz-radio-group [ngModel]="periodo" (ngModelChange)="cambiarPeriodo($event)" nzButtonStyle="solid">
+            <label nz-radio-button nzValue="hoy">Hoy</label>
+            <label nz-radio-button nzValue="ayer">Ayer</label>
+            <label nz-radio-button nzValue="semana">Esta semana</label>
+            <label nz-radio-button nzValue="mes">Este mes</label>
+            <label nz-radio-button nzValue="personalizado">Personalizado</label>
+        </nz-radio-group>
+
+        <nz-range-picker
+            *ngIf="periodo === 'personalizado'"
+            [ngModel]="rango"
+            (ngModelChange)="alCambiarRango($event)"
+            [nzDisabledDate]="fechaFutura"
+            nzFormat="dd/MM/yyyy">
+        </nz-range-picker>
+    </div>
+
+    <nz-card *ngIf="periodo === 'personalizado' && rango.length !== 2 && !reporte" [nzBodyStyle]="{ padding: '32px 16px' }">
+        <nz-empty nzNotFoundContent="Elige las dos fechas del período"></nz-empty>
+    </nz-card>
+
+    <ng-container *ngIf="reporte">
+
+        <nz-card *ngIf="reporte.totales.gestiones === 0" [nzLoading]="cargando" [nzBodyStyle]="{ padding: '32px 16px' }">
+            <nz-empty nzNotFoundContent="No hay gestiones registradas en este período"></nz-empty>
+        </nz-card>
+
+        <ng-container *ngIf="reporte.totales.gestiones > 0">
+
+            <div class="resumen-grid">
+                <nz-card [nzBodyStyle]="{ padding: '12px 16px' }" [nzLoading]="cargando">
+                    <nz-statistic [nzValue]="reporte.totales.gestiones" nzTitle="Gestiones"></nz-statistic>
+                </nz-card>
+                <nz-card [nzBodyStyle]="{ padding: '12px 16px' }" [nzLoading]="cargando">
+                    <nz-statistic [nzValue]="reporte.totales.contactosEfectivos + ' (' + reporte.totales.contactabilidad + ' %)'" nzTitle="Contactos efectivos"></nz-statistic>
+                </nz-card>
+                <nz-card [nzBodyStyle]="{ padding: '12px 16px' }" [nzLoading]="cargando">
+                    <nz-statistic [nzValue]="reporte.totales.promesas" nzTitle="Promesas de pago"></nz-statistic>
+                </nz-card>
+                <nz-card [nzBodyStyle]="{ padding: '12px 16px' }" [nzLoading]="cargando">
+                    <nz-statistic [nzValue]="moneda(reporte.totales.montoPrometido)" nzTitle="Monto prometido"></nz-statistic>
+                </nz-card>
+                <nz-card [nzBodyStyle]="{ padding: '12px 16px' }" [nzLoading]="cargando">
+                    <nz-statistic [nzValue]="reporte.totales.operacionesDistintas" nzTitle="Operaciones distintas"></nz-statistic>
+                </nz-card>
+                <nz-card [nzBodyStyle]="{ padding: '12px 16px' }" [nzLoading]="cargando">
+                    <nz-statistic [nzValue]="reporte.integrantesActivos + ' de ' + reporte.integrantes.length" nzTitle="Personas activas"></nz-statistic>
+                </nz-card>
+            </div>
+
+            <div class="chips-tipo">
+                <nz-tag *ngFor="let r of resultados" [nzColor]="r.color">{{ r.texto }}: <b>{{ reporte.totales.porResultado[r.value] }}</b></nz-tag>
+            </div>
+
+            <nz-card nzTitle="Resumen por persona" [nzBodyStyle]="{ padding: '0' }" [nzLoading]="cargando" class="tabla-card">
+                <div class="tabla-scroll">
+                    <nz-table #tablaPersonas [nzData]="reporte.integrantes" [nzFrontPagination]="false" [nzBordered]="true" nzSize="small">
+                        <thead>
+                            <tr>
+                                <th>Persona</th>
+                                <th class="num">Gestiones</th>
+                                <th class="num">Contactos efectivos</th>
+                                <th class="num">Contactabilidad</th>
+                                <th class="num">Promesas</th>
+                                <th class="num">Monto prometido</th>
+                                <th class="num">Operaciones distintas</th>
+                                <th class="num">Días activos</th>
+                                <th class="num">Prom. por día activo</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr *ngFor="let p of tablaPersonas.data; trackBy: trackByUid" [class.cero]="p.gestiones === 0">
+                                <td class="nowrap">{{ p.nombre }}</td>
+                                <td class="num total">{{ p.gestiones }}</td>
+                                <td class="num">{{ p.contactosEfectivos }}</td>
+                                <td class="num">{{ p.contactabilidad }} %</td>
+                                <td class="num">{{ p.promesas }}</td>
+                                <td class="num nowrap">{{ moneda(p.montoPrometido) }}</td>
+                                <td class="num">{{ p.operacionesDistintas }}</td>
+                                <td class="num">{{ p.diasActivos }}</td>
+                                <td class="num">{{ p.promedioPorDiaActivo }}</td>
+                            </tr>
+                        </tbody>
+                    </nz-table>
+                </div>
+            </nz-card>
+
+            <nz-card nzTitle="Resultados por persona" [nzBodyStyle]="{ padding: '0' }" [nzLoading]="cargando" class="tabla-card">
+                <div class="tabla-scroll">
+                    <nz-table #tablaResultados [nzData]="reporte.integrantes" [nzFrontPagination]="false" [nzBordered]="true" nzSize="small">
+                        <thead>
+                            <tr>
+                                <th>Persona</th>
+                                <th *ngFor="let r of resultados" class="num">{{ r.texto }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr *ngFor="let p of tablaResultados.data; trackBy: trackByUid">
+                                <td class="nowrap">{{ p.nombre }}</td>
+                                <td *ngFor="let r of resultados" class="num" [class.cero]="!p.porResultado[r.value]">{{ p.porResultado[r.value] || '–' }}</td>
+                            </tr>
+                        </tbody>
+                    </nz-table>
+                </div>
+            </nz-card>
+
+            <nz-card nzTitle="Gestiones por día" [nzBodyStyle]="{ padding: '0' }" [nzLoading]="cargando" class="tabla-card">
+                <div class="tabla-scroll">
+                    <nz-table #tablaDias [nzData]="reporte.dias" [nzFrontPagination]="false" [nzBordered]="true" nzSize="small">
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th *ngFor="let p of reporte.integrantes; trackBy: trackByUid" class="num">{{ p.nombre }}</th>
+                                <th class="num">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr *ngFor="let dia of tablaDias.data">
+                                <td class="nowrap">{{ fechaCorta(dia) }}</td>
+                                <td *ngFor="let p of reporte.integrantes; trackBy: trackByUid" class="num" [class.cero]="!reporte.matriz[dia][p.uid]">{{ reporte.matriz[dia][p.uid] || '–' }}</td>
+                                <td class="num total">{{ reporte.totalesPorDia[dia] }}</td>
+                            </tr>
+                            <tr class="fila-total">
+                                <td>Total</td>
+                                <td *ngFor="let p of reporte.integrantes; trackBy: trackByUid" class="num">{{ p.gestiones }}</td>
+                                <td class="num">{{ reporte.totales.gestiones }}</td>
+                            </tr>
+                        </tbody>
+                    </nz-table>
+                </div>
+            </nz-card>
+        </ng-container>
+    </ng-container>
+</div>
